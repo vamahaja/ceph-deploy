@@ -9,6 +9,12 @@ from ceph_deploy import cli, config
 
 ROOT = Path(__file__).resolve().parents[1] / "conf" / "clusters"
 CLUSTERS = sorted(ROOT.rglob("*.yaml"))
+VM_CONF_DIR = ROOT.parent / "vm"
+VM_CONF_FILES = {
+    "ibmc": "rhel-9-latest.yaml",
+    "ocpvirt": "rhel-9-latest.yaml",
+    "onecloud": "rhel-9.8-server-x86_64-medium.yaml",
+}
 
 
 def _id(path):
@@ -39,6 +45,8 @@ def test_cli_accepts_the_cluster(path, cloud, tmp_path):
         str(path),
         "--cloud",
         cloud,
+        "--vm-conf",
+        str(VM_CONF_DIR / cloud / VM_CONF_FILES[cloud]),
         "--log-dir",
         str(tmp_path / "logs"),
         "--disable-console-log",

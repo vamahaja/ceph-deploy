@@ -1,6 +1,7 @@
 """Tests for ceph_deploy.cli."""
 
 import stat
+from pathlib import Path
 
 import pytest
 
@@ -22,13 +23,24 @@ def _cleanup_handlers():
     log.close_handlers()
 
 
-def _run(tmp_path, conf_text, cloud="ibmc", *extra):
+VALID_VM_CONF = """\
+instance:
+  create:
+    image-name: img
+"""
+
+
+def _run(tmp_path, conf_text, cloud="ibmc", vm_conf_text=VALID_VM_CONF, extra=()):
     conf = tmp_path / "conf.yaml"
     conf.write_text(conf_text)
+    vm_conf = tmp_path / "vm-conf.yaml"
+    vm_conf.write_text(vm_conf_text)
     return cli.main(
         [
             "--cluster-conf",
             str(conf),
+            "--vm-conf",
+            str(vm_conf),
             "--cloud",
             cloud,
             "--log-dir",
@@ -55,6 +67,8 @@ def test_unreadable_conf_is_a_usage_error(tmp_path, capsys):
         [
             "--cluster-conf",
             str(tmp_path / "missing.yaml"),
+            "--vm-conf",
+            str(tmp_path / "vm-conf.yaml"),
             "--cloud",
             "ibmc",
             "--log-dir",
@@ -84,6 +98,51 @@ def test_invalid_utf8_conf_is_a_usage_error(tmp_path, capsys):
     assert "--cluster-conf" in capsys.readouterr().err
 
 
+def test_invalid_vm_conf_is_a_usage_error(tmp_path, capsys):
+    assert _run(tmp_path, VALID_CONF, "ibmc", "instance: {}\n") == cli.EXIT_USAGE
+    assert "create section" in capsys.readouterr().err
+
+
+def test_unreadable_vm_conf_is_a_usage_error(tmp_path, capsys):
+    conf = tmp_path / "conf.yaml"
+    conf.write_text(VALID_CONF)
+    code = cli.main(
+        [
+            "--cluster-conf",
+            str(conf),
+            "--vm-conf",
+            str(tmp_path / "missing.yaml"),
+            "--cloud",
+            "ibmc",
+            "--log-dir",
+            str(tmp_path / "logs"),
+            "--disable-console-log",
+        ]
+    )
+    assert code == cli.EXIT_USAGE
+    assert "--vm-conf" in capsys.readouterr().err
+
+
+def test_vm_conf_is_accepted(tmp_path):
+    conf = tmp_path / "conf.yaml"
+    conf.write_text(VALID_CONF)
+    vm_conf_dir = Path(__file__).resolve().parents[1] / "conf/vm"
+    code = cli.main(
+        [
+            "--cluster-conf",
+            str(conf),
+            "--vm-conf",
+            str(vm_conf_dir / "ocpvirt" / "rhel-9-latest.yaml"),
+            "--cloud",
+            "ocpvirt",
+            "--log-dir",
+            str(tmp_path / "logs"),
+            "--disable-console-log",
+        ]
+    )
+    assert code == cli.EXIT_OK
+
+
 def test_missing_required_argument_is_a_usage_error():
     assert cli.main(["--cloud", "ibmc"]) == cli.EXIT_USAGE
 
@@ -100,6 +159,8 @@ def test_unreadable_log_dir_fails_before_validation(tmp_path, capsys):
     code = cli.main(
         [
             "--cluster-conf",
+            str(conf),
+            "--vm-conf",
             str(conf),
             "--cloud",
             "ibmc",
@@ -124,11 +185,10 @@ def test_disable_console_log_keeps_stderr_empty(tmp_path, capsys):
 
 
 def test_log_level_filters_records(tmp_path):
-    assert _run(tmp_path, VALID_CONF, "ibmc", "--log-level", "error") == cli.EXIT_OK
+    assert _run(tmp_path, VALID_CONF, extra=("--log-level", "error")) == cli.EXIT_OK
     assert "Run id:" not in (tmp_path / "logs" / log.LOG_FILE_NAME).read_text()
 
 
 def test_invalid_log_level_is_a_usage_error(tmp_path):
-    assert _run(tmp_path, VALID_CONF, "ibmc", "--log-level", "verbose") == (
-        cli.EXIT_USAGE
-    )
+    code = _run(tmp_path, VALID_CONF, extra=("--log-level", "verbose"))
+    assert code == cli.EXIT_USAGE

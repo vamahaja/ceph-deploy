@@ -9,7 +9,12 @@ import argparse
 import sys
 from typing import List, Optional
 
-from ceph_deploy.config import SUPPORTED_CLOUDS, load_yaml_mapping, validate_conf
+from ceph_deploy.config import (
+    SUPPORTED_CLOUDS,
+    load_yaml_mapping,
+    validate_conf,
+    validate_vm_conf,
+)
 from ceph_deploy.exceptions import CephDeployError, ValidationError
 from ceph_deploy.logger import (
     LOG_FILE_NAME,
@@ -43,6 +48,12 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         choices=SUPPORTED_CLOUDS,
         help="Cloud type.",
+    )
+    required.add_argument(
+        "--vm-conf",
+        required=True,
+        metavar="FILE",
+        help="VM configuration file.",
     )
 
     parser.add_argument(
@@ -82,6 +93,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         conf = load_yaml_mapping(args.cluster_conf, "--cluster-conf")
         validate_conf(conf)
+        vm_conf = load_yaml_mapping(args.vm_conf, "--vm-conf")
+        validate_vm_conf(vm_conf, args.cloud)
     except CephDeployError as exc:
         logger.error("Validation failed: %s", exc)
         logger.debug("Details", exc_info=True)
@@ -103,5 +116,5 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         return EXIT_FAILURE
 
-    print("The cluster configuration is valid.")
+    print("The cluster and VM configurations are valid.")
     return EXIT_OK

@@ -138,3 +138,74 @@ class TestValidateConf:
 
     def test_single_cluster_name_is_optional(self):
         config.validate_conf({"globals": [{"ceph-cluster": {"node1": {}}}]})
+
+
+def _vm_conf(**create):
+    return {"instance": {"create": create or {"image-name": "img"}}}
+
+
+class TestValidateVmConf:
+    @pytest.mark.parametrize("cloud", ["ibmc", "ocpvirt"])
+    def test_valid(self, cloud):
+        inv = _vm_conf(**{"image-name": "img"})
+        inv["instance"]["setup"] = "#cloud-config\nusers: []\n"
+        config.validate_vm_conf(inv, cloud)
+
+    def test_valid_image_name_mapping(self):
+        inv = _vm_conf(**{"image-name": {"ibmc": "a", "ocpvirt": "b"}})
+        config.validate_vm_conf(inv, "ibmc")
+
+    def test_image_name_mapping_without_cloud(self):
+        inv = _vm_conf(**{"image-name": {"ibmc": "a"}})
+        with pytest.raises(ValidationError, match="no image for ocpvirt"):
+            config.validate_vm_conf(inv, "ocpvirt")
+
+    @pytest.mark.parametrize("bad", [None, [], "x", {}])
+    def test_bad_top_level(self, bad):
+        with pytest.raises(ValidationError, match="non-empty mapping"):
+            config.validate_vm_conf(bad, "ibmc")
+
+    @pytest.mark.parametrize("instance", [None, "x", []])
+    def test_bad_instance(self, instance):
+        with pytest.raises(ValidationError, match="instance section"):
+            config.validate_vm_conf({"instance": instance}, "ibmc")
+
+    @pytest.mark.parametrize("create", [None, {}, "x", []])
+    def test_bad_create(self, create):
+        with pytest.raises(ValidationError, match="create section"):
+            config.validate_vm_conf({"instance": {"create": create}}, "ibmc")
+
+    def test_setup_must_be_string(self):
+        inv = _vm_conf()
+        inv["instance"]["setup"] = {"users": []}
+        with pytest.raises(ValidationError, match="must be a string"):
+            config.validate_vm_conf(inv, "ibmc")
+
+    def test_setup_invalid_yaml_has_no_content(self):
+        inv = _vm_conf()
+        inv["instance"]["setup"] = "password: [secret-value\n"
+        with pytest.raises(ValidationError) as err:
+            config.validate_vm_conf(inv, "ibmc")
+        assert "secret-value" not in str(err.value)
+
+    def test_setup_must_be_mapping(self):
+        inv = _vm_conf()
+        inv["instance"]["setup"] = "- a\n- b\n"
+        with pytest.raises(ValidationError, match="cloud-config"):
+            config.validate_vm_conf(inv, "ibmc")
+
+    def test_image_name_wrong_type(self):
+        with pytest.raises(ValidationError, match="image-name"):
+            config.validate_vm_conf(_vm_conf(**{"image-name": 5}), "ibmc")
+
+    @pytest.mark.parametrize("value", [1, "42"])
+    def test_onecloud_numeric_ids(self, value):
+        config.validate_vm_conf(_vm_conf(image_id=value, imageID=value), "onecloud")
+
+    @pytest.mark.parametrize("value", ["abc", 1.5, True, [1]])
+    def test_onecloud_non_numeric_id(self, value):
+        with pytest.raises(ValidationError, match="numeric id"):
+            config.validate_vm_conf(_vm_conf(image_id=value), "onecloud")
+
+    def test_onecloud_ignores_image_name(self):
+        config.validate_vm_conf(_vm_conf(**{"image-name": 5}), "onecloud")
