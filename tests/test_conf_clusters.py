@@ -1,0 +1,46 @@
+"""The cluster files under conf/clusters pass the validation of every cloud."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from ceph_deploy import cli, config
+
+ROOT = Path(__file__).resolve().parents[1] / "conf" / "clusters"
+CLUSTERS = sorted(ROOT.rglob("*.yaml"))
+
+
+def _id(path):
+    return str(path.relative_to(ROOT))
+
+
+def test_clusters_are_found():
+    names = {_id(path) for path in CLUSTERS}
+    assert "minimal/4node-3mon-2osd-1client.yaml" in names
+    assert "multisite/2x4node-3mon-2osd-1rgw.yaml" in names
+
+
+@pytest.mark.parametrize("path", CLUSTERS, ids=_id)
+def test_cluster_is_in_a_component_directory(path):
+    assert path.parent != ROOT
+
+
+@pytest.mark.parametrize("path", CLUSTERS, ids=_id)
+def test_cluster_is_valid(path):
+    config.validate_conf(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("cloud", config.SUPPORTED_CLOUDS)
+@pytest.mark.parametrize("path", CLUSTERS, ids=_id)
+def test_cli_accepts_the_cluster(path, cloud, tmp_path):
+    argv = [
+        "--cluster-conf",
+        str(path),
+        "--cloud",
+        cloud,
+        "--log-dir",
+        str(tmp_path / "logs"),
+        "--disable-console-log",
+    ]
+    assert cli.main(argv) == cli.EXIT_OK

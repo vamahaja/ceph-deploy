@@ -1,0 +1,58 @@
+# Cluster definitions
+
+Cluster configurations used for testing, passed to `run.py` with
+`--cluster-conf`:
+
+```
+uv run python run.py --cluster-conf conf/clusters/<component>/<file>.yaml \
+  --cloud <ibmc|ocpvirt|onecloud>
+```
+
+## Layout
+
+Cluster definitions are grouped in one directory per component:
+
+| Directory | Contents |
+| --- | --- |
+| [`minimal/`](minimal/) | Smallest clusters that cover the basic daemons. |
+| [`multisite/`](multisite/) | Several clusters (sites) in one configuration. |
+
+## Format
+
+```yaml
+globals:
+  - ceph-cluster:
+      name: ceph
+      node1:
+        role: [_admin, installer, mon, mgr]
+      node2:
+        role: [mon, osd]
+        no-of-volumes: 3   # extra data disks
+        disk-size: 20      # GB per disk
+```
+
+- `globals` is a non-empty list; each entry has a `ceph-cluster` mapping.
+- A multisite setup has more than one entry in `globals`, one per site. Every
+  site needs a unique `name`; node ids only need to be unique within a site.
+- Nodes are `nodeN` keys (or a `nodes` list). Each node is a mapping with a
+  unique id: `id` if set, otherwise `nodeN`.
+- `role` is a string or a list of strings.
+- `no-of-volumes` and `disk-size` add data disks to a node.
+- Images are not part of a cluster definition; they are configured separately.
+
+## Available clusters
+
+| File | Nodes | Layout |
+| --- | --- | --- |
+| [`minimal/4node-3mon-2osd-1client.yaml`](minimal/4node-3mon-2osd-1client.yaml) | 4 | node1 `_admin`, `installer`, `mon`, `mgr`; node2 `mon`, `mgr`, `osd` (3 x 20 GB); node3 `mon`, `osd` (3 x 20 GB); node4 `client` |
+| [`multisite/2x4node-3mon-2osd-1rgw.yaml`](multisite/2x4node-3mon-2osd-1rgw.yaml) | 2 sites x 4 | Sites `ceph-pri` and `ceph-sec`, each: node1 `_admin`, `installer`, `mon`, `mgr`; node2 `mon`, `mgr`, `osd` (3 x 20 GB); node3 `mon`, `osd` (3 x 20 GB); node4 `rgw` |
+
+## Adding a cluster
+
+- Put the file in the directory of its component, creating a new directory
+  (and a row in the layout table) for a new component.
+- Name the file after its topology, e.g. `4node-3mon-2osd-1client.yaml`.
+- Use placeholders only; never commit credentials, keys or real hostnames.
+- Add a row to the clusters table above. `tests/test_conf_clusters.py`
+  validates every file below this directory, and requires it to be in a
+  component directory.

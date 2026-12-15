@@ -1,14 +1,15 @@
 """Argparse command line parser and entry point.
 
-``main()`` exit codes: 0 success, 1 run failure, 2 usage or validation error.
-Messages printed to the user never contain secrets; details go to the log
-file.
+``main()`` exit codes: 0 success, 1 run failure, 2 usage or validation error,
+130 interrupted. Messages printed to the user never contain secrets; details
+go to the log file.
 """
 
 import argparse
 import sys
 from typing import List, Optional
 
+from ceph_deploy.config import SUPPORTED_CLOUDS, load_yaml_mapping, validate_conf
 from ceph_deploy.exceptions import CephDeployError, ValidationError
 from ceph_deploy.logger import (
     LOG_FILE_NAME,
@@ -21,14 +22,29 @@ from ceph_deploy.logger import (
 EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
+EXIT_INTERRUPTED = 130
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Return the argument parser for run.py."""
     parser = argparse.ArgumentParser(
         prog="run.py",
-        description="Set up the run directory and the log file of a run.",
+        description="Validate the inputs of a Ceph test cluster deployment.",
     )
+    required = parser.add_argument_group("required arguments")
+    required.add_argument(
+        "--cluster-conf",
+        required=True,
+        metavar="FILE",
+        help="Cluster configuration file.",
+    )
+    required.add_argument(
+        "--cloud",
+        required=True,
+        choices=SUPPORTED_CLOUDS,
+        help="Cloud type.",
+    )
+
     parser.add_argument(
         "--log-level",
         choices=sorted(LOG_LEVELS),
@@ -63,5 +79,29 @@ def main(argv: Optional[List[str]] = None) -> int:
         return EXIT_USAGE if isinstance(exc, ValidationError) else EXIT_FAILURE
 
     logger.info("Run id: %s, run directory: %s", run_id, run_dir)
-    print(f"Log file: {run_dir / LOG_FILE_NAME}")
+    try:
+        conf = load_yaml_mapping(args.cluster_conf, "--cluster-conf")
+        validate_conf(conf)
+    except CephDeployError as exc:
+        logger.error("Validation failed: %s", exc)
+        logger.debug("Details", exc_info=True)
+        if args.disable_console_log:
+            print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE if isinstance(exc, ValidationError) else EXIT_FAILURE
+    except KeyboardInterrupt:
+        logger.error("Run interrupted")
+        print("Interrupted.", file=sys.stderr)
+        return EXIT_INTERRUPTED
+    except Exception as exc:
+        logger.error("Run failed: unexpected error (%s)", type(exc).__name__)
+        logger.debug("Details", exc_info=True)
+        print(
+            "error: the run failed unexpectedly; see "
+            f"{run_dir / LOG_FILE_NAME} (re-run with --log-level debug for "
+            "details).",
+            file=sys.stderr,
+        )
+        return EXIT_FAILURE
+
+    print("The cluster configuration is valid.")
     return EXIT_OK
