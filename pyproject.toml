@@ -10,6 +10,7 @@ dependencies = []
 # 2026-12-15; transitive pins are recorded in uv.lock.
 [dependency-groups]
 dev = [
+    "pytest==9.2.0",
     "ruff==0.17.7",
     "yamllint==1.38.0",
 ]
@@ -26,3 +27,7 @@ extend-exclude = [".venv"]
 # pycodestyle, pyflakes and isort (replaces flake8 and isort).
 select = ["E", "F", "W", "I"]
 ignore = ["E402", "E741", "E731", "F522"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"

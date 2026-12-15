@@ -1,0 +1,18 @@
+"""Exception hierarchy used across ceph_deploy.
+
+All errors raised on purpose by this package derive from
+:class:`CephDeployError`, so callers can catch a single type. Messages are
+shown to the user and must never contain secrets (keys, tokens, passwords).
+"""
+
+
+class CephDeployError(Exception):
+    """Base class for all errors raised by ceph_deploy."""
+
+
+class ValidationError(CephDeployError):
+    """Invalid user input, configuration file or credentials."""
+
+
+class LoggerInitializationError(CephDeployError):
+    """The run directory or the log handlers could not be set up."""

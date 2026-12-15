@@ -18,7 +18,23 @@ uv sync
 
 ## Usage
 
-Scripts and usage instructions will be added as they are developed.
+`run.py` currently only sets up the run directory and the log file;
+provisioning will be added in later changes.
+
+```
+uv run python run.py [--log-level LEVEL] [--log-dir DIR] [--disable-console-log]
+```
+
+See `uv run python run.py --help` for all options.
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success. |
+| 1 | The run failed. |
+| 2 | Usage or validation error. |
+
+Each run has a run directory (`<tmp>/ceph-deploy-run-<run id>` or `--log-dir`,
+mode 0700) holding the log file (mode 0600). Secrets are masked in the log.
 
 ## Development
 
@@ -27,13 +43,15 @@ Linting and formatting use [Ruff](https://docs.astral.sh/ruff/), configured in
 
 ```
 uv sync
+uv run pytest tests
 uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
+uv run python run.py --help
 ```
 
 Fix findings automatically with `uv run ruff check --fix` and
-`uv run ruff format .`.
+`uv run ruff format .`. The tests need no network, cloud account or SSH server.
 
 ## Security
 
