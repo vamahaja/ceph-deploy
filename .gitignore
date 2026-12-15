@@ -1,0 +1,17 @@
+# Secrets and credentials
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and temp files
+*.log
+.bob/
+*.swp
