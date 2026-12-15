@@ -30,6 +30,21 @@ This repository contains Ceph cluster deployment scripts used for testing with
 
 ## Validation
 
-Run the relevant checks (lint, tests, script dry-runs) for any scripts you
-change before considering work complete. Add the specific commands here as
-tooling is introduced.
+Run the relevant checks for any code you change before considering work
+complete. Use Python 3.12 and [uv](https://docs.astral.sh/uv/):
+
+```
+uv sync
+```
+
+Then run, from the repository root:
+
+```
+uv run ruff check
+uv run ruff format --check --diff .
+uv run yamllint -d relaxed --no-warnings .
+uv lock --check
+```
+
+Pin new dependencies to verified latest stable versions in `pyproject.toml`
+and refresh the lock with `uv lock`.

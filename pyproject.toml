@@ -1,0 +1,28 @@
+[project]
+name = "ceph-deploy"
+version = "0.1.0"
+description = "Ceph cluster deployment scripts used for testing with cephci."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+# Dev tools are pinned to the latest stable versions verified on PyPI on
+# 2026-12-15; transitive pins are recorded in uv.lock.
+[dependency-groups]
+dev = [
+    "ruff==0.17.7",
+    "yamllint==1.38.0",
+]
+
+[tool.uv]
+# Scripts run from the repository root; there is nothing to build or install.
+package = false
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes and isort (replaces flake8 and isort).
+select = ["E", "F", "W", "I"]
+ignore = ["E402", "E741", "E731", "F522"]
