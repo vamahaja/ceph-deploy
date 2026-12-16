@@ -1,4 +1,4 @@
-"""YAML loading and cluster-conf validation.
+"""YAML loading, cluster-conf/VM configuration validation and run inputs.
 
 Everything here works on plain data (dicts, paths) and raises
 :class:`~ceph_deploy.exceptions.ValidationError` on bad input. Error messages
@@ -8,8 +8,9 @@ credentials and keys cannot leak through them. Only ``yaml.safe_load`` is used.
 
 import os
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Mapping
+from typing import Any, Dict, List, Mapping, Optional
 
 import yaml
 
@@ -18,7 +19,20 @@ from ceph_deploy.logger import get_logger
 
 SUPPORTED_CLOUDS = ("ibmc", "onecloud", "ocpvirt")
 
+_CUSTOM_CONFIG_RE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*)=(.*)$", re.DOTALL)
 _NODE_KEY_RE = re.compile(r"^node\d+$")
+
+
+@dataclass(frozen=True)
+class RunInputs:
+    """Validated command line inputs; paths are absolute and expanded."""
+
+    cloud: str
+    cluster_conf: Path
+    vm_conf: Path
+    instances_name: str
+    cloud_cred: Path
+    custom_config: Dict[str, str] = field(default_factory=dict)
 
 
 def expand_path(value: Any) -> Path:
@@ -28,6 +42,25 @@ def expand_path(value: Any) -> Path:
     the path is left unchanged and fails the later existence check.
     """
     return Path(os.path.expanduser(str(value)))
+
+
+def parse_custom_config(items: Optional[List[str]]) -> Dict[str, str]:
+    """Parse ``KEY=VALUE`` strings into a dict (the last duplicate wins).
+
+    Raises:
+        ValidationError: If an item is not ``KEY=VALUE`` with a key made of
+            letters, digits, ``_``, ``.`` or ``-``. The value is not echoed.
+    """
+    result: Dict[str, str] = {}
+    for item in items or []:
+        match = _CUSTOM_CONFIG_RE.match(item)
+        if not match:
+            raise ValidationError(
+                "--custom-config expects KEY=VALUE where KEY contains only "
+                "letters, digits, '_', '.' or '-'."
+            )
+        result[match.group(1)] = match.group(2)
+    return result
 
 
 def load_yaml_file(path: Any, label: str = "file") -> Any:
