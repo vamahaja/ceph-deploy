@@ -18,23 +18,28 @@ uv sync
 
 ## Usage
 
-`run.py` currently only sets up the run directory and the log file;
-provisioning will be added in later changes.
+`run.py` currently validates the cluster configuration; provisioning will be
+added in later changes.
 
 ```
-uv run python run.py [--log-level LEVEL] [--log-dir DIR] [--disable-console-log]
+uv run python run.py --cluster-conf <cluster-conf.yaml> --cloud <ibmc|ocpvirt|onecloud>
 ```
 
 See `uv run python run.py --help` for all options.
 
+Cluster configurations used for testing are in
+[`conf/clusters/`](conf/clusters/README.md).
+
 | Code | Meaning |
 | --- | --- |
-| 0 | Success. |
+| 0 | The cluster configuration is valid. |
 | 1 | The run failed. |
 | 2 | Usage or validation error. |
+| 130 | Interrupted (Ctrl-C). |
 
 Each run has a run directory (`<tmp>/ceph-deploy-run-<run id>` or `--log-dir`,
 mode 0700) holding the log file (mode 0600). Secrets are masked in the log.
+Use `--log-level` and `--disable-console-log` to control the logging.
 
 ## Development
 
