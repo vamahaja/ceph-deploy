@@ -17,7 +17,9 @@ uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
 
 See the guides [`docs/ocpvirt/`](../../docs/ocpvirt/README.md) and
 [`docs/ibmc/`](../../docs/ibmc/README.md) for how to create these
-configurations.
+configurations. OneCloud has no cloud configuration files: its site, project
+and image come from the OS configuration, see
+[`docs/onecloud/`](../../docs/onecloud/README.md).
 
 ## Layout
 

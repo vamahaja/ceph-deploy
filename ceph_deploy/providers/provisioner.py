@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from ceph_deploy.core.bootstrap import bootstrap_node
 from ceph_deploy.core.config import RunInputs
 from ceph_deploy.core.exceptions import CephDeployError, ValidationError
 from ceph_deploy.core.logger import LOG_FILE_NAME, generate_run_id, redact
@@ -150,7 +151,12 @@ class Provisioner:
         return Cluster(name, nodes.values())
 
     def _connect_node(self, node: ClusterNode) -> None:
-        """Connect as cephuser and root and adopt the hostname the node reports."""
+        """Connect as cephuser and root and adopt the hostname the node reports.
+
+        Nodes with a bootstrap key (onecloud) authorize the regular key first.
+        """
+        if node.bootstrap_key_path and node.private_key_path:
+            bootstrap_node(node, self.run_dir)
         node.connect(root=True)
         out, _, _ = node.exec_command("hostname")
         hostname = (out.strip().splitlines() or [""])[0].strip()

@@ -13,6 +13,7 @@ from ceph_deploy.providers.factory import (
 )
 from ceph_deploy.providers.ibmc import IbmcProvider
 from ceph_deploy.providers.ocpvirt import OcpVirtProvider
+from ceph_deploy.providers.onecloud import OnecloudProvider
 
 
 class TestRegisteredClouds:
@@ -23,6 +24,9 @@ class TestRegisteredClouds:
     def test_ocpvirt_registered(self):
         assert "ocpvirt" in registered_providers()
         assert "ocpvirt" in registered_clouds()
+
+    def test_onecloud_registered(self):
+        assert "onecloud" in registered_clouds()
 
     def test_aws_not_registered(self):
         assert "aws" not in registered_providers()
@@ -41,6 +45,10 @@ class TestGetProvider:
     def test_ocpvirt_returns_ocpvirt_provider(self):
         p = get_provider("ocpvirt", cloud_cred={"globals": {}})
         assert isinstance(p, OcpVirtProvider)
+
+    def test_onecloud_returns_onecloud_provider(self):
+        p = get_provider("onecloud", cloud_cred={"globals": {}})
+        assert isinstance(p, OnecloudProvider)
 
     def test_unsupported_cloud_raises(self):
         with pytest.raises(UnsupportedCloudError):
@@ -64,6 +72,7 @@ class TestGetProvider:
         msg = str(exc_info.value)
         assert "ibmc" in msg
         assert "ocpvirt" in msg
+        assert "onecloud" in msg
 
     def test_cloud_cred_forwarded(self):
         cred = {"globals": {"ibm-credentials": {"access-key": "k"}}}

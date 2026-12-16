@@ -49,13 +49,18 @@ class _NoopProvisioner:
         return exit_codes.EXIT_OK
 
 
-@pytest.mark.parametrize("cloud", ["ibmc", "ocpvirt"])
+CUSTOM_ARGS = {
+    "ibmc": "ibmc_vpc=vpc-cephci",
+    "ocpvirt": "ocpvirt_namespace=rdu3_ceph_ci",
+    "onecloud": "onecloud_site=POK",
+}
+
+
+@pytest.mark.parametrize("cloud", ["ibmc", "ocpvirt", "onecloud"])
 @pytest.mark.parametrize("path", CLUSTERS, ids=_id)
 def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
     monkeypatch.setattr(up, "Provisioner", _NoopProvisioner)
-    custom_arg = (
-        "ibmc_vpc=vpc-cephci" if cloud == "ibmc" else "ocpvirt_namespace=rdu3_ceph_ci"
-    )
+    custom_arg = CUSTOM_ARGS[cloud]
     argv = [
         "provision",
         "up",

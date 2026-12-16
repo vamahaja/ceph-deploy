@@ -7,6 +7,7 @@ from ceph_deploy.core.config import PreparedRun, RunInputs
 from ceph_deploy.core.exceptions import ProviderError, ValidationError
 from ceph_deploy.providers import factory
 from ceph_deploy.providers import provisioner as prov
+from ceph_deploy.providers.base import SSHSettings
 from tests.unit.provision_fakes import KEY_PATH, FakeProvider, FakeSSH, reset_provider
 
 SECRET = "s3cr3t-pass-phrase"
@@ -189,6 +190,34 @@ class TestSsh:
         assert "SSH connect failed on 2 of 2 nodes" in err
         assert "NOT deleted" in err and "10.1.0.1" in err
         assert sorted(fake_ssh.closed) == ["node1", "node2"]
+
+
+class TestOneCloudBootstrap:
+    def test_bootstrap_runs_for_nodes_with_bootstrap_key(self, tmp_path, monkeypatch):
+        reset_provider(
+            layout=LAYOUT,
+            post_create_wait_seconds=75,
+            ssh=SSHSettings(
+                username="onecloud-user",
+                root_username="onecloud-user",
+                private_key_path=KEY_PATH,
+                bootstrap_key_path="/keys/bootstrap",
+                bootstrap_key_password=SECRET,
+            ),
+        )
+        calls = []
+        monkeypatch.setattr(
+            prov, "bootstrap_node", lambda node, run_dir: calls.append(node.id)
+        )
+        assert make_provisioner(tmp_path).run() == 0
+        assert sorted(calls) == ["node1", "node2"]
+        assert SECRET not in log_text(tmp_path)
+
+    def test_no_bootstrap_without_bootstrap_key(self, tmp_path, monkeypatch):
+        calls = []
+        monkeypatch.setattr(prov, "bootstrap_node", lambda *a, **k: calls.append(a))
+        make_provisioner(tmp_path).run()
+        assert calls == []
 
 
 class TestWait:

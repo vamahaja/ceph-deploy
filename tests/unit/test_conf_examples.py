@@ -18,6 +18,8 @@ from ceph_deploy.providers.ibmc.config import IbmcConfig, IbmcPlatform
 from ceph_deploy.providers.ocpvirt import sizing as ocpvirt_sizing
 from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
 from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
+from ceph_deploy.providers.onecloud import plan as onecloud_plan
+from ceph_deploy.providers.onecloud.config import OnecloudConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 CONF = ROOT / "conf"
@@ -29,6 +31,7 @@ TOPOLOGY = TOPOLOGIES_DIR / "minimal" / "4node-3mon-2osd-1client.yaml"
 MANIFEST_CONFIG = DOCS / "manifest" / "config-example.yaml"
 OCPVIRT_CRED = DOCS / "ocpvirt" / "cred-example.yaml"
 IBMC_CRED = DOCS / "ibmc" / "cred-example.yaml"
+ONECLOUD_CRED = DOCS / "onecloud" / "cred-example.yaml"
 OCPVIRT_NAMESPACE_DIR = PROVIDERS_DIR / "ocpvirt"
 NAMESPACES = sorted(OCPVIRT_NAMESPACE_DIR.glob("*.yaml"))
 IBMC_VPC_DIR = PROVIDERS_DIR / "ibmc"
@@ -75,6 +78,7 @@ def test_example_files_are_found():
     assert "docs/ocpvirt/cred-example.yaml" in names
     assert "docs/ibmc/cred-example.yaml" in names
     assert "docs/manifest/config-example.yaml" in names
+    assert "docs/onecloud/cred-example.yaml" in names
 
 
 def namespace_id(path):
@@ -166,6 +170,31 @@ class TestIbmcVpcs:
         ).validate_credentials()
 
 
+@pytest.mark.parametrize("name", OS_CONFS["onecloud"])
+class TestOnecloudOsConfs:
+    def test_deployment_is_valid(self, name):
+        cfg = OnecloudConfig.from_sources(load(ONECLOUD_CRED), {})
+        deployment = onecloud_plan.validate_vm_conf(
+            load(OS_CONF_DIR / "onecloud" / name), cfg
+        )
+        assert deployment.image_id and deployment.project_id
+        assert deployment.resources == "medium"
+
+    def test_specs_match_the_cluster(self, name):
+        specs = onecloud_plan.build_specs(ceph_cluster(), "ABC123", "example")
+        assert [spec.node_key for spec in specs] == [
+            "node1",
+            "node2",
+            "node3",
+            "node4",
+        ]
+        assert [len(spec.disk_sizes) for spec in specs] == [0, 3, 3, 0]
+        assert all(len(spec.vm_name) <= onecloud_plan.VM_NAME_MAX for spec in specs)
+
+    def test_passes_validate_credentials(self, name):
+        get_provider("onecloud", load(ONECLOUD_CRED), {}).validate_credentials()
+
+
 def test_ibmc_vpcs_are_found():
     assert {p.stem for p in VPCS} == {
         "ci-vpc-01",
@@ -237,6 +266,7 @@ def test_credential_example_needs_real_values():
     # The values are fake on purpose: the file says so for its users.
     assert "replace" in OCPVIRT_CRED.read_text(encoding="utf-8").lower()
     assert "replace" in IBMC_CRED.read_text(encoding="utf-8").lower()
+    assert "replace" in ONECLOUD_CRED.read_text(encoding="utf-8").lower()
 
 
 # Nothing in docs/ may look like a real secret or a real host.

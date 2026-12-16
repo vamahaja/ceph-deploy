@@ -119,4 +119,4 @@ registered_clouds = registered_providers
 # The imports are deferred to the bottom of this module to avoid circular
 # import issues (providers import from base, which is already loaded).
 
-from ceph_deploy.providers import ibmc, ocpvirt  # noqa: E402, F401
+from ceph_deploy.providers import ibmc, ocpvirt, onecloud  # noqa: E402, F401

@@ -1,0 +1,36 @@
+---
+# Placeholder credential file for --provider onecloud.
+# Use with: --credentials <your copy> [-c onecloud_site=<site>]
+# Never commit a filled-in copy. The values below are fake: they only satisfy
+# the format checks; replace every one of them (tests/unit/test_conf_examples.py
+# loads this file through the provider validation).
+#
+# Deployment values (site, project, group, VLAN, image, resources) can also
+# come from the OS configuration (conf/os/onecloud/); the keys of this file
+# and -c onecloud_* options win over it.
+
+globals:
+  onecloud-credentials:
+    # API token (JWT) of the OneCloud portal (required)
+    api_key: "example-api-token-replace-me"
+    # API endpoint (https only; the certificate is always verified)
+    base_url: "https://onecloud.example.invalid/api/v3"
+    # User of the cloud image (default onecloud-user)
+    ssh_user: "onecloud-user"
+    # Key for the first login (CISO certificate key) and its passphrase
+    bootstrap_key_path: "~/.ssh/id_ecdsa_ciso"
+    bootstrap_key_password: "example-passphrase-replace-me"
+    # Regular key used for the SSH connections after the bootstrap
+    private_key_path: "~/.ssh/id_ed25519_onecloud"
+    # Optional: passphrase of private_key_path
+    # private_key_password: "<passphrase>"
+    # Optional: CA bundle (PEM) when the API uses a private CA
+    # ca_cert_path: "~/ca-bundle.pem"
+    # Optional deployment defaults
+    site: POK  # AUS, POK, RCH, TUC
+    # project_id: 1
+    # group_id: 1
+    # default_vlan: 1
+    # default_image_id: 1
+    # default_resources: small  # small | medium | large
+    # default_arch: x86_64
