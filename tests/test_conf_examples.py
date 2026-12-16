@@ -1,14 +1,31 @@
-"""The VM configurations under conf/vm pass validate_vm_conf."""
+"""The files under conf/ validate; the examples hold no real secrets."""
 
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
 
-from ceph_deploy import config
+from ceph_deploy import cli, config
+from ceph_deploy import logger as log
+from ceph_deploy.providers.ocpvirt import sizing as ocpvirt_sizing
+from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
+from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
 
-CONF = Path(__file__).resolve().parents[1] / "conf"
+ROOT = Path(__file__).resolve().parents[1]
+CONF = ROOT / "conf"
+DOCS = ROOT / "docs"
 VM_CONF_DIR = CONF / "vm"
+CLUSTERS_DIR = CONF / "clusters"
+CLOUDS_DIR = CONF / "clouds"
+CLUSTER_CONF = CLUSTERS_DIR / "minimal" / "4node-3mon-2osd-1client.yaml"
+OCPVIRT_CRED = DOCS / "ocpvirt" / "cred-example.yaml"
+OCPVIRT_NAMESPACE_DIR = CLOUDS_DIR / "ocpvirt"
+NAMESPACES = sorted(OCPVIRT_NAMESPACE_DIR.glob("*.yaml"))
+# Credential examples under docs/: placeholders only. conf/ holds the real
+# test configurations, which are validated instead.
+EXAMPLE_FILES = sorted(DOCS.rglob("*.yaml"))
 VM_CONFS = {
     "ibmc": ["rhel-9-latest.yaml", "rhel-10-latest.yaml"],
     "ocpvirt": ["rhel-9-latest.yaml", "rhel-10-latest.yaml"],
@@ -33,3 +50,124 @@ def test_vm_conf_passes_validate_vm_conf(cloud, name):
 def test_every_vm_conf_file_is_listed(cloud):
     files = sorted(p.name for p in (VM_CONF_DIR / cloud).glob("*.yaml"))
     assert files == sorted(VM_CONFS[cloud])
+
+
+def rel(path):
+    return str(path.relative_to(ROOT))
+
+
+def ceph_cluster():
+    return load(CLUSTER_CONF)["globals"][0]["ceph-cluster"]
+
+
+def test_example_files_are_found():
+    names = {rel(path) for path in EXAMPLE_FILES}
+    assert "docs/ocpvirt/cred-example.yaml" in names
+
+
+def namespace_id(path):
+    return path.stem
+
+
+@pytest.mark.parametrize("path", EXAMPLE_FILES, ids=rel)
+def test_yaml_parses_to_a_mapping(path):
+    assert isinstance(load(path), dict)
+
+
+@pytest.mark.parametrize("path", NAMESPACES, ids=namespace_id)
+class TestOcpVirtNamespaces:
+    def test_vm_conf_is_accepted(self, path):
+        cfg = OcpVirtConfig.from_sources(
+            load(OCPVIRT_CRED), path.stem, OCPVIRT_NAMESPACE_DIR
+        )
+        params = ocpvirt_sizing.validate_vm_conf(
+            load(VM_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"), ceph_cluster(), cfg
+        )
+        # The short name is resolved through the namespace config.
+        assert params.image_name.startswith("datasource://")
+        assert params.image_name != "datasource://rhel9"
+        assert params.cloud_data.startswith("#cloud-config")
+        assert len(ocpvirt_sizing.node_entries(ceph_cluster())) == 4
+
+    def test_passes_validate_credentials(self, path):
+        OcpVirtProvider(
+            cloud_cred=load(OCPVIRT_CRED),
+            custom_config={"ocpvirt_namespace": path.stem},
+            conf_dir=OCPVIRT_NAMESPACE_DIR,
+        ).validate_credentials()
+
+    def test_cli_accepts_the_namespace(self, path, tmp_path):
+        argv = [
+            "--cluster-conf",
+            str(CLUSTER_CONF),
+            "--vm-conf",
+            str(VM_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"),
+            "--cloud",
+            "ocpvirt",
+            "--instances-name",
+            "example",
+            "--cloud-cred",
+            str(OCPVIRT_CRED),
+            "-c",
+            f"ocpvirt_namespace={path.stem}",
+        ]
+        inputs = cli.validate_inputs(cli.build_parser().parse_args(argv))
+        prepared = cli.prepare_run(inputs)
+        log.close_handlers()
+        assert len(prepared.conf["globals"]) == 1
+        assert prepared.vm_conf["instance"]["create"]
+
+
+def test_namespaces_are_found():
+    assert {p.stem for p in NAMESPACES} == {
+        "rdu3_ceph_ci",
+        "rdu3_ceph_core",
+        "rdu3_ceph_jenkins",
+        "rdu3_ceph_perf",
+        "rdu3_ceph_sys_test",
+        "rdu3_ceph_teuthology",
+    }
+
+
+def test_credential_example_needs_real_values():
+    # The values are fake on purpose: the file says so for its users.
+    assert "replace" in OCPVIRT_CRED.read_text(encoding="utf-8").lower()
+
+
+# Nothing in docs/ may look like a real secret or a real host.
+PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*")
+LONG_BASE64_RE = re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
+SSH_KEY_RE = re.compile(r"\b(ssh-(rsa|ed25519|dss)|ecdsa-sha2-\S+)\s+AAAA\S{20,}")
+URL_RE = re.compile(r"https?://[^\s\"'<>]+")
+INTERNAL_HOST_RE = re.compile(r"(ibm\.com|redhat\.com|\.ceph\.|magna\d+)", re.I)
+
+
+@pytest.mark.parametrize("path", EXAMPLE_FILES, ids=rel)
+class TestNoSecrets:
+    def test_no_private_key(self, path):
+        assert not PRIVATE_KEY_RE.search(path.read_text(encoding="utf-8"))
+
+    def test_no_jwt_or_long_base64(self, path):
+        text = path.read_text(encoding="utf-8")
+        assert not JWT_RE.search(text)
+        assert not LONG_BASE64_RE.search(text)
+
+    def test_no_public_key_material(self, path):
+        assert not SSH_KEY_RE.search(path.read_text(encoding="utf-8"))
+
+    def test_no_internal_hosts(self, path):
+        assert not INTERNAL_HOST_RE.search(path.read_text(encoding="utf-8"))
+
+    def test_urls_use_reserved_or_placeholder_hosts(self, path):
+        for url in URL_RE.findall(path.read_text(encoding="utf-8")):
+            host = urlsplit(url).hostname or ""
+            assert host.endswith(".invalid") or host == "example.com", url
+
+
+def test_secret_heuristics_detect_samples():
+    assert PRIVATE_KEY_RE.search("-----BEGIN OPENSSH PRIVATE KEY-----")
+    assert JWT_RE.search("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3.c2lnbmF0dXJl")
+    assert LONG_BASE64_RE.search("A" * 40)
+    assert SSH_KEY_RE.search("ssh-rsa AAAAB3NzaC1yc2EAAAAexampleexampleexample")
+    assert INTERNAL_HOST_RE.search("http://x.redhat.com")

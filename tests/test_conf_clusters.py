@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ceph_deploy import cli, config
+from ceph_deploy import cli, config, logger
 
 ROOT = Path(__file__).resolve().parents[1] / "conf" / "clusters"
 CLUSTERS = sorted(ROOT.rglob("*.yaml"))
@@ -37,18 +37,35 @@ def test_cluster_is_valid(path):
     config.validate_conf(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("cloud", config.SUPPORTED_CLOUDS)
+class _NoopProvisioner:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def run(self):
+        return cli.EXIT_OK
+
+
 @pytest.mark.parametrize("path", CLUSTERS, ids=_id)
-def test_cli_accepts_the_cluster(path, cloud, tmp_path):
+def test_cli_accepts_the_cluster(path, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "Provisioner", _NoopProvisioner)
     argv = [
         "--cluster-conf",
         str(path),
         "--cloud",
-        cloud,
+        "ocpvirt",
         "--vm-conf",
-        str(VM_CONF_DIR / cloud / VM_CONF_FILES[cloud]),
+        str(VM_CONF_DIR / "ocpvirt" / VM_CONF_FILES["ocpvirt"]),
+        "--instances-name",
+        "example",
+        "--cloud-cred",
+        str(ROOT.parents[1] / "docs" / "ocpvirt" / "cred-example.yaml"),
+        "-c",
+        "ocpvirt_namespace=rdu3_ceph_ci",
         "--log-dir",
         str(tmp_path / "logs"),
         "--disable-console-log",
     ]
-    assert cli.main(argv) == cli.EXIT_OK
+    try:
+        assert cli.main(argv) == cli.EXIT_OK
+    finally:
+        logger.close_handlers()

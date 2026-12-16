@@ -3,7 +3,7 @@
 # Use with: --cloud ocpvirt --vm-conf conf/vm/ocpvirt/rhel-9-latest.yaml
 #
 # Prefer this for IBM Ceph 8.x BVTs with --platform rhel-9 (el9cp host RPMs).
-# Short datasource names resolve via datasources in conf/ocpvirt/<name>.yaml.
+# Short datasource names resolve via datasources in conf/clouds/ocpvirt/<name>.yaml.
 
 version_id: "9"
 id: rhel

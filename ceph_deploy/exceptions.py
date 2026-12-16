@@ -16,3 +16,15 @@ class ValidationError(CephDeployError):
 
 class LoggerInitializationError(CephDeployError):
     """The run directory or the log handlers could not be set up."""
+
+
+class ProviderError(CephDeployError):
+    """A cloud provider failed to perform a request."""
+
+
+class UnsupportedCloudError(ProviderError):
+    """The requested cloud type has no registered provider."""
+
+
+class NodeError(CephDeployError):
+    """A node could not be created, reached or inspected."""

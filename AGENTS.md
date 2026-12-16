@@ -8,6 +8,15 @@ This repository contains Ceph cluster deployment scripts used for testing with
 [red-hat-storage/cephci](https://github.com/red-hat-storage/cephci/). See
 [`README.md`](README.md) for details.
 
+## Project structure
+
+`run.py` is the entry point; the code is in `ceph_deploy/` (providers in
+`ceph_deploy/providers/<cloud>/`) and the tests are in `tests/`. Test
+configurations are in `conf/` (`clusters/`, `vm/`, `clouds/`), and the guides
+with their placeholder-only credential examples are in `docs/<cloud>/`. When a
+file under `conf/` or `docs/` changes, `tests/test_conf_examples.py` must still
+pass: it loads each file through the real validation code.
+
 ## Guidelines
 
 - Keep changes minimal and focused on the requested task.
@@ -20,7 +29,8 @@ This repository contains Ceph cluster deployment scripts used for testing with
 - Use the latest stable, actively maintained versions of packages and container
   images (prefer Red Hat registry images, run as non-root).
 - Validate inputs and avoid logging sensitive data.
-- Update `README.md` when adding or changing scripts or their usage.
+- Update `README.md` (and the guides in `docs/`) when adding or changing
+  scripts or their usage.
 
 ## Commits
 

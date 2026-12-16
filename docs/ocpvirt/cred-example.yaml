@@ -1,0 +1,17 @@
+---
+# Placeholder credential file for --cloud ocpvirt (auth only).
+# Use with: --cloud-cred <your copy> --custom-config ocpvirt_namespace=<name>
+# Never commit a filled-in copy. The values below are fake: they only satisfy
+# the format checks; replace every one of them (tests/test_conf_examples.py
+# loads this file through the provider validation).
+#
+# API server, namespace, storage and network come from conf/clouds/ocpvirt/<name>.yaml.
+
+globals:
+  ocpvirt-credentials:
+    # ServiceAccount bearer token (required)
+    token: "example-token-replace-me"
+    # Base64 CA of the cluster (certificate-authority-data of the kubeconfig)
+    # certificate_authority_data: "<base64-encoded-ca-pem>"
+    # Alternative: path to a PEM CA bundle
+    # ssl_ca_cert: "~/ca.crt"

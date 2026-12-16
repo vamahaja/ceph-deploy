@@ -1,0 +1,284 @@
+# OCP Virtualization (KubeVirt)
+
+`run.py --cloud ocpvirt` creates the systems of a cluster configuration on
+**OpenShift Virtualization**. The VMs are created through the Kubernetes API
+(KubeVirt + CDI); the compute sizing uses the cluster
+**VirtualMachineClusterInstancetype** profiles. This guide is based on the
+[cephci](https://github.com/red-hat-storage/cephci/) `ocpvirt/README.md`.
+
+## Configuration overview
+
+Four inputs are used: the cluster, the authentication, the tenant settings and
+the guest image with its cloud-init:
+
+| Input | Purpose |
+| --- | --- |
+| `--cluster-conf` | Nodes, roles and data disks ([`conf/clusters/`](../../conf/clusters/README.md)) |
+| `--cloud-cred` | API authentication only ([`cred-example.yaml`](cred-example.yaml)) |
+| `-c ocpvirt_namespace=<name>` | API server, namespace, storage, network, datasources and root disk size ([`conf/clouds/ocpvirt/<name>.yaml`](../../conf/clouds/README.md)) |
+| `--vm-conf` | OS image alias and cloud-init ([`conf/vm/ocpvirt/`](../../conf/vm/README.md)) |
+
+The value of `ocpvirt_namespace` must match a file under
+`conf/clouds/ocpvirt/` (without `.yaml`).
+
+## Credentials (`--cloud-cred`)
+
+Auth-only credential file. Copy [`cred-example.yaml`](cred-example.yaml), fill in
+the secrets and keep your copy outside the repository; do **not** put cluster settings here.
+
+```yaml
+globals:
+  ocpvirt-credentials:
+    token: "<service-account-bearer-token>"
+    certificate_authority_data: "<base64 CA from kubeconfig>"   # recommended
+```
+
+| Key | Required | Description |
+| --- | --- | --- |
+| `token` | Yes | Bearer token of a ServiceAccount with rights to create VMs, DataVolumes and Secrets in the target namespace |
+| `certificate_authority_data` | Recommended | `certificate-authority-data` from the cluster kubeconfig (base64) |
+| `ssl_ca_cert` | Alternative to the above | Path to a PEM CA bundle |
+
+The server URL, namespace, storage class and network come from
+`conf/clouds/ocpvirt/`, not from this file. Keys of the credentials file
+override the same keys of the namespace config. The token and the CA are never
+logged or shown in error messages.
+
+## Namespace config (`conf/clouds/ocpvirt/<name>.yaml`)
+
+Example: `conf/clouds/ocpvirt/rdu3_ceph_jenkins.yaml`
+
+| Key | Required | Description |
+| --- | --- | --- |
+| `server` | Yes | OpenShift API URL (`https://` only), e.g. `https://api.example:6443` |
+| `namespace` | Yes | Tenant namespace for the VMs and DataVolumes |
+| `storage_class` | Yes | StorageClass for the root and data DataVolumes |
+| `network` | No | Multus network name, or `default` for pod networking (default) |
+| `root_disk_size` | No | Root disk size (default `80Gi`) |
+| `datasources` | Recommended | Map of the short image names of the VM configuration to full CDI DataSource URLs |
+| `access_modes` | No | PVC access modes (default `ReadWriteOnce`) |
+| `subnet` | No | Guest subnet hint, used when the guest subnet cannot be derived |
+
+### Datasources map
+
+A VM configuration can use short names; the namespace config expands them to
+full URLs:
+
+```yaml
+# conf/vm/ocpvirt/rhel-9-latest.yaml
+image-name: datasource://rhel9
+
+# conf/clouds/ocpvirt/rdu3_ceph_jenkins.yaml
+datasources:
+  rhel9: datasource://openshift-virtualization-os-images/rhel9
+  rhel10: datasource://openshift-virtualization-os-images/rhel10
+```
+
+When the nodes are created the URL becomes a CDI `sourceRef` on the root
+DataVolume (a clone of the cluster `DataSource`):
+
+```
+VM conf:    datasource://rhel9
+   | datasources map of the namespace config
+full URL:   datasource://openshift-virtualization-os-images/rhel9
+   | CDI sourceRef
+DataVolume: sourceRef -> DataSource rhel9 in openshift-virtualization-os-images
+```
+
+## VM configuration (`conf/vm/ocpvirt/*.yaml`)
+
+Contains only:
+
+- `image-name`: e.g. `datasource://rhel9` or `datasource://rhel10`.
+- `setup`: the cloud-init user data (users, SSH keys, packages).
+
+CPU, memory and the root disk size are **not** part of the VM configuration.
+The sizing uses either `ocpvirt_profile` (instance type) or the explicit
+`ocpvirt_cpu` + `ocpvirt_memory`; the root disk size comes from the namespace
+config.
+
+## Instance types (`ocpvirt_profile`)
+
+By default the CPU and memory of a VM come from a cluster
+**VirtualMachineClusterInstancetype**:
+
+```bash
+# default: o1.large (2 vCPU, 8Gi)
+-c ocpvirt_profile=o1.xlarge   # override
+```
+
+List the available types on the cluster:
+
+```bash
+oc get virtualmachineclusterinstancetypes
+```
+
+**Recommended on RDU3 tenants:** `o1.*` / `u1.*` (general purpose, no dedicated
+CPU). **`cx1.*`** profiles need `cpumanager=true` nodes and may fail to
+schedule on some tenants.
+
+## Custom CPU / memory (`ocpvirt_cpu` + `ocpvirt_memory`)
+
+When no suitable instance type exists, pass explicit resources instead of a
+profile. The VM is created with inline KubeVirt `domain.cpu` / `domain.memory`
+and without `spec.instancetype`.
+
+`domain.resources` requests and limits are set to the guest CPU + 1 and the
+guest memory + 2Gi (KubeVirt overhead). Before any PVC or VM is created, the
+bumped values are checked against the namespace LimitRange **max**; the run
+fails early with a clear error when they do not fit.
+
+```bash
+# both required; mutually exclusive with ocpvirt_profile
+-c ocpvirt_cpu=4 -c ocpvirt_memory=16Gi
+# guest 4 / 16Gi; pod requests and limits 5 CPU / 18Gi
+```
+
+| Key | Alias | Description |
+| --- | --- | --- |
+| `ocpvirt_cpu` | `ocpvirt-cpu` | vCPU cores (positive integer) |
+| `ocpvirt_memory` | `ocpvirt-memory` | Kubernetes quantity (`16Gi`) or integer GiB (`16` becomes `16Gi`) |
+| `ocpvirt_secure_boot` | `ocpvirt-secure-boot` | EFI Secure Boot (`true`/`false`, default `true`) |
+
+Rules:
+
+- `ocpvirt_cpu` and `ocpvirt_memory` must be set together.
+- Do **not** also set `ocpvirt_profile`.
+- With only a profile (or neither), the default `o1.large` is used.
+- Guest + bump must not exceed the LimitRange max (e.g. max CPU 20 means
+  `ocpvirt_cpu` at most 19).
+- Set `ocpvirt_secure_boot=false` for unsigned kernels; Secure Boot stays on by
+  default.
+
+### Pre-create ResourceQuota checks
+
+Before any DataVolume or VirtualMachine is created, the namespace
+`ResourceQuota` and the OpenShift `AppliedClusterResourceQuota`
+(`status.total`) are checked, and the run fails early when the remaining
+allowance is too low:
+
+| Resource | What is charged | Quota keys |
+| --- | --- | --- |
+| PVC count | `(1 root + extra volumes) x nodes x 2` (CDI scratch headroom) | `persistentvolumeclaims` |
+| Storage | `(2 x root_disk_size + 1 x blank disks) x nodes`; only the root disk gets the CDI 2x | `<storage_class>.storageclass.storage.k8s.io/requests.storage`, and the unscoped `requests.storage` when present |
+| CPU / memory | One virt-launcher per node. Custom sizing: guest +1 CPU / +2Gi (same as `domain.resources`). Profile: the instance type guest only | `requests.cpu` / `limits.cpu`, `requests.memory` / `limits.memory` when present |
+
+Absent keys are skipped and other hard entries (for example
+`limits.ephemeral-storage: 0`) are ignored. One error lists every shortfall.
+Quotas scoped only to `Terminating` pods are ignored, because the virt-launcher
+pods are `NotTerminating`.
+
+## Steps to generate the required configs
+
+### 1. ServiceAccount token
+
+Create or use a ServiceAccount in the config namespace with permissions to
+manage VirtualMachines, DataVolumes, Secrets and PVCs in the **runtime**
+namespace:
+
+```bash
+# Example: a long-lived token (adjust the ServiceAccount and namespace)
+oc create token tenantaccess-cephci-executor -n ceph-jenkins--config --duration=8760h
+```
+
+Paste the token into the credentials file under
+`globals.ocpvirt-credentials.token`.
+
+### 2. Cluster CA
+
+From the kubeconfig used to reach the API:
+
+```bash
+kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}'
+```
+
+Set `certificate_authority_data` in the credentials file. Alternatively, save
+the CA to a file and set `ssl_ca_cert`.
+
+### 3. Namespace config
+
+Get from the cluster or tenant admin:
+
+- the API server URL (`oc whoami --show-server`)
+- the runtime namespace (where the VMs run)
+- the `storage_class` for the PVCs (e.g. `rh-restricted-nfs`)
+- the Multus `network` name (e.g. `ceph-public`)
+
+Create `conf/clouds/ocpvirt/<your_tenant>.yaml` (copy an existing RDU3 file and
+edit it).
+
+### 4. Datasource URLs
+
+Find the OS images in the virtualization namespace:
+
+```bash
+oc get datasource -n openshift-virtualization-os-images
+```
+
+Add them under `datasources` in the namespace config:
+
+```yaml
+datasources:
+  rhel9: datasource://openshift-virtualization-os-images/rhel9
+```
+
+### 5. Verify the merged config (optional)
+
+```bash
+uv run python - <<'EOF'
+from pathlib import Path
+import yaml
+from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
+
+cred = yaml.safe_load(Path("<your credentials file>").read_text())
+cfg = OcpVirtConfig.from_sources(cred, "rdu3_ceph_jenkins")
+print("server:", cfg.server)
+print("namespace:", cfg.namespace)
+print("datasources:", cfg.datasources)
+EOF
+```
+
+## Example run
+
+```bash
+uv run python run.py \
+  --cloud ocpvirt \
+  --cloud-cred /path/to/ocpvirt-cred.yaml \
+  -c ocpvirt_namespace=rdu3_ceph_jenkins \
+  -c ocpvirt_cpu=6 \
+  -c ocpvirt_memory=24Gi \
+  --instances-name my-run \
+  --vm-conf conf/vm/ocpvirt/rhel-9-latest.yaml \
+  --cluster-conf conf/clusters/minimal/4node-3mon-2osd-1client.yaml \
+  --log-dir /path/to/logs
+```
+
+### Custom config keys
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `ocpvirt_namespace` | (required) | Basename of `conf/clouds/ocpvirt/<name>.yaml` |
+| `ocpvirt_profile` | `o1.large` | VirtualMachineClusterInstancetype name (omit it when using custom CPU/memory) |
+| `ocpvirt_cpu` | (none) | vCPU cores for the inline sizing; needs `ocpvirt_memory` |
+| `ocpvirt_memory` | (none) | Memory quantity (e.g. `16Gi`); needs `ocpvirt_cpu` |
+| `ocpvirt_secure_boot` | `true` | EFI Secure Boot |
+| `pvc_batch_size` | `3` | Data DataVolumes created per batch |
+| `vm_batch_size` | `1` | VirtualMachines created per batch |
+
+## Failed runs
+
+The systems that were created are **not** deleted when a run fails or is
+interrupted; the summary and the log file list them. Remove them from the
+tenant namespace with `oc`, e.g. the VMs, the cloud-init Secrets and the
+DataVolumes whose names start with the `--instances-name` prefix.
+
+## Existing namespace configs
+
+| File | `-c ocpvirt_namespace=` |
+| --- | --- |
+| [`rdu3_ceph_jenkins.yaml`](../../conf/clouds/ocpvirt/rdu3_ceph_jenkins.yaml) | `rdu3_ceph_jenkins` |
+| [`rdu3_ceph_ci.yaml`](../../conf/clouds/ocpvirt/rdu3_ceph_ci.yaml) | `rdu3_ceph_ci` |
+| [`rdu3_ceph_core.yaml`](../../conf/clouds/ocpvirt/rdu3_ceph_core.yaml) | `rdu3_ceph_core` |
+| [`rdu3_ceph_perf.yaml`](../../conf/clouds/ocpvirt/rdu3_ceph_perf.yaml) | `rdu3_ceph_perf` |
+| [`rdu3_ceph_sys_test.yaml`](../../conf/clouds/ocpvirt/rdu3_ceph_sys_test.yaml) | `rdu3_ceph_sys_test` |
+| [`rdu3_ceph_teuthology.yaml`](../../conf/clouds/ocpvirt/rdu3_ceph_teuthology.yaml) | `rdu3_ceph_teuthology` |
