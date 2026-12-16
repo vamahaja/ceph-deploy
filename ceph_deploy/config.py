@@ -168,3 +168,75 @@ def validate_conf(conf: Any) -> None:
             ceph_cluster.get("name", "ceph"),
             len(entries),
         )
+
+
+def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
+    """Validate the VM configuration (``--vm-conf``) independently of the provider.
+
+    Rules:
+        * The VM configuration is a non-empty mapping with an ``instance`` mapping.
+        * ``instance.create`` is a non-empty mapping.
+        * ``instance.setup``, when present, is a string holding a YAML
+          cloud-config mapping (the cloud-init user data).
+        * ``image-name`` (all clouds but onecloud) is a string or a mapping
+          by cloud name; ``image_id`` / ``imageID`` (onecloud) is a number.
+
+    Providers check the values they use; this catches a wrong shape early.
+
+    Raises:
+        ValidationError: On the first violation found. Messages never
+            include VM configuration content.
+    """
+    if not isinstance(vm_conf, dict) or not vm_conf:
+        raise ValidationError("The VM configuration must be a non-empty mapping.")
+    instance = vm_conf.get("instance")
+    if not isinstance(instance, dict):
+        raise ValidationError(
+            "The VM configuration does not have the instance section."
+        )
+    create = instance.get("create")
+    if not isinstance(create, dict) or not create:
+        raise ValidationError(
+            "The VM configuration does not have the instance create section."
+        )
+
+    setup = instance.get("setup")
+    if setup is not None:
+        if not isinstance(setup, str):
+            raise ValidationError(
+                "The VM configuration instance setup must be a string."
+            )
+        try:
+            cloud_config = yaml.safe_load(setup)
+        except yaml.YAMLError as exc:
+            raise ValidationError(
+                "The VM configuration instance setup is not valid YAML."
+            ) from exc
+        if cloud_config is not None and not isinstance(cloud_config, dict):
+            raise ValidationError(
+                "The VM configuration instance setup is not a valid cloud-config."
+            )
+
+    if cloud_type == "onecloud":
+        for key in ("image_id", "imageID"):
+            value = create.get(key)
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, str))
+                or not re.fullmatch(r"[0-9]+", str(value))
+            ):
+                raise ValidationError(
+                    f"The VM configuration {key} must be a numeric id."
+                )
+        return
+
+    image_name = create.get("image-name")
+    if image_name is not None and not isinstance(image_name, (str, dict)):
+        raise ValidationError(
+            "The VM configuration image-name must be a string or map a cloud "
+            "name to an image."
+        )
+    if isinstance(image_name, dict) and cloud_type not in image_name:
+        raise ValidationError(
+            f"The VM configuration image-name has no image for {cloud_type}."
+        )
