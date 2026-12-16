@@ -40,9 +40,11 @@ uv sync
 Then run, from the repository root:
 
 ```
+uv run pytest tests
 uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
+uv run python run.py --help
 uv lock --check
 ```
 
