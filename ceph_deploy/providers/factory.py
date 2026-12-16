@@ -4,7 +4,7 @@ Usage::
 
     from ceph_deploy.providers.factory import get_provider
 
-    provider = get_provider("ocpvirt", cloud_cred=cred_dict)
+    provider = get_provider("ibmc", cloud_cred=cred_dict)
 
 The registry is populated at import time by calling :func:`register_provider`
 for each built-in provider.  Third-party providers can call
@@ -64,7 +64,7 @@ def get_provider(
     """Return an instantiated provider for *cloud*.
 
     Args:
-        cloud: Cloud name (e.g. ``"ocpvirt"``).
+        cloud: Cloud name (e.g. ``"ibmc"``, ``"ocpvirt"``).
             ``"aws"`` is not supported; it will raise
             :class:`~ceph_deploy.exceptions.UnsupportedCloudError` with a
             clear message.
@@ -109,4 +109,4 @@ def registered_clouds() -> list:
 # The imports are deferred to the bottom of this module to avoid circular
 # import issues (providers import from base, which is already loaded).
 
-from ceph_deploy.providers import ocpvirt  # noqa: E402, F401
+from ceph_deploy.providers import ibmc, ocpvirt  # noqa: E402, F401

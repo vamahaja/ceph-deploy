@@ -1,11 +1,10 @@
 # Cloud configurations
 
 Non-secret settings of the clouds, used together with the credentials passed
-to `run.py` with `--cloud-cred` (an example is in
-[`docs/ocpvirt/`](../../docs/ocpvirt/README.md)).
-They are the tenant templates used by
-[cephci](https://github.com/red-hat-storage/cephci/) (`conf/ocpvirt/`), so they
-hold the real settings of the test clouds:
+to `run.py` with `--cloud-cred` (examples are in [`docs/`](../../docs/README.md)).
+The `ocpvirt` and `ibmc` files are the templates used by
+[cephci](https://github.com/red-hat-storage/cephci/) (`conf/ocpvirt/` and
+`conf/ibmc/`), so they hold the real settings of the test clouds:
 
 ```
 uv run python run.py --cluster-conf conf/clusters/<component>/<file>.yaml \
@@ -16,8 +15,9 @@ uv run python run.py --cluster-conf conf/clusters/<component>/<file>.yaml \
   -c ocpvirt_namespace=<file name without .yaml>
 ```
 
-See [`docs/ocpvirt/`](../../docs/ocpvirt/README.md) for how to create a
-namespace configuration.
+See the guides [`docs/ocpvirt/`](../../docs/ocpvirt/README.md) and
+[`docs/ibmc/`](../../docs/ibmc/README.md) for how to create these
+configurations.
 
 ## Layout
 
@@ -25,6 +25,7 @@ Cloud configurations are grouped in one directory per cloud:
 
 | Directory | Contents |
 | --- | --- |
+| [`ibmc/`](ibmc/) | IBM Cloud VPC platform files (`vpc-*.yaml`, `ci-vpc-01.yaml`), selected with `-c ibmc_vpc=<name>`. |
 | [`ocpvirt/`](ocpvirt/) | OCP Virtualization namespace configurations. |
 
 ## Format
@@ -55,10 +56,40 @@ access_modes:
   of the credentials file override the same keys of this file.
 - Validation failures never include the file content in the message.
 
+### ibmc
+
+```yaml
+vpc_name: "vpc-cephci"
+service_url: "https://eu-de.iaas.cloud.ibm.com/v1"
+dns_zone_name: "qe.ceph.lab"
+datacenters:
+  - eu-de-1
+networks:
+  eu-de-1: sn-cephci-eu-de-1
+security_group: "sg-cephci"
+private_key: ci-user-rsa-fips
+profile: bx2-2x8
+```
+
+- The file is selected with `-c ibmc_vpc=<name>`, where `<name>` is the file
+  name without `.yaml`.
+- One datacenter is picked per run; `networks` holds the subnet of each.
+- `subnet_catalog` and `zone_aliases` place nodes with a `location`, see
+  `vpc-scale-tokyo.yaml`.
+- Every key is optional; see [`docs/ibmc/`](../../docs/ibmc/README.md).
+
 ## Available cloud configurations
 
-| File | Cloud | Tenant namespace |
+| File | Cloud | Tenant namespace or VPC |
 | --- | --- | --- |
+| [`ibmc/ci-vpc-01.yaml`](ibmc/ci-vpc-01.yaml) | `ibmc` | `ci-vpc-01`, `au-syd` (general-purpose volumes) |
+| [`ibmc/vpc-block.yaml`](ibmc/vpc-block.yaml) | `ibmc` | `vpc-block`, `eu-de` |
+| [`ibmc/vpc-cephci.yaml`](ibmc/vpc-cephci.yaml) | `ibmc` | `vpc-cephci`, `eu-de` |
+| [`ibmc/vpc-cephfs.yaml`](ibmc/vpc-cephfs.yaml) | `ibmc` | `vpc-cephfs`, `eu-de` |
+| [`ibmc/vpc-dmfg.yaml`](ibmc/vpc-dmfg.yaml) | `ibmc` | `vpc-dmfg`, `eu-de` |
+| [`ibmc/vpc-nfsg.yaml`](ibmc/vpc-nfsg.yaml) | `ibmc` | `vpc-nfsg`, `eu-de` |
+| [`ibmc/vpc-rgw.yaml`](ibmc/vpc-rgw.yaml) | `ibmc` | `vpc-rgw`, `eu-de` |
+| [`ibmc/vpc-scale-tokyo.yaml`](ibmc/vpc-scale-tokyo.yaml) | `ibmc` | `vpc-scale-tokyo`, `jp-tok` (`bxf-2x8`, rack subnets, `zone_aliases`) |
 | [`ocpvirt/rdu3_ceph_ci.yaml`](ocpvirt/rdu3_ceph_ci.yaml) | `ocpvirt` | `ceph-ci--runtime-int` |
 | [`ocpvirt/rdu3_ceph_core.yaml`](ocpvirt/rdu3_ceph_core.yaml) | `ocpvirt` | `ceph-core--runtime-int` |
 | [`ocpvirt/rdu3_ceph_jenkins.yaml`](ocpvirt/rdu3_ceph_jenkins.yaml) | `ocpvirt` | `ceph-jenkins--runtime-int` |
@@ -75,4 +106,5 @@ access_modes:
   kept.
 - Never commit tokens, keys or passwords; they belong in the credentials file.
 - Add a row to the table above. `tests/test_conf_examples.py` validates every
-  file of `ocpvirt/` against the VM configurations and the CLI.
+  file of `ocpvirt/` and `ibmc/` against the VM configurations and the provider
+  validation.

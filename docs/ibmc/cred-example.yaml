@@ -1,0 +1,34 @@
+---
+# Placeholder credential file for --cloud ibmc.
+# Use with: --cloud-cred <your copy> [--custom-config ibmc_vpc=<name>]
+# Never commit a filled-in copy. The values below are fake: they only satisfy
+# the format checks; replace every one of them (tests/test_conf_examples.py
+# loads this file through the provider validation).
+#
+# VPC, subnets, security group and SSH key name can come from
+# conf/clouds/ibmc/<name>.yaml; values of that file win over the same-named
+# values here.
+
+globals:
+  ibm-credentials:
+    # IBM Cloud API key (required)
+    access-key: "example-api-key-replace-me"
+    # Regional VPC API endpoint of your region (https only)
+    service-url: "https://vpc.example.invalid/v1"
+    # UUID of the resource group the instances are created in (required)
+    resource_group_id: "example-resource-group-id"
+    # GUID of the DNS Services instance that holds the zone (required)
+    dns_svc_id: "example-dns-services-guid"
+    # DNS zone of the node records
+    zone_name: "example.invalid"
+    # Name of the VPC
+    vpc_name: "example-vpc"
+    # Zone (datacenter) of the instances, e.g. us-south-1
+    zone_id_model_name: "example-region-1"
+    # Private key used for SSH to cephuser (can be overridden by --ssh-private-key)
+    private_key_path: "~/.ssh/id_ed25519"
+    # Optional: fingerprints of extra SSH keys injected in the instances
+    # ssh_key_fingerprints:
+    #   - "SHA256:<fingerprint>"
+    # Optional: volume profile (default sdp; general-purpose on ci-vpc-01)
+    # volume_profile: "sdp"

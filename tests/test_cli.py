@@ -122,7 +122,7 @@ class TestParser:
         assert exit_info.value.code == 2
         assert option in capsys.readouterr().err
 
-    @pytest.mark.parametrize("cloud", ["aws", "ibmc", "onecloud", "unknown"])
+    @pytest.mark.parametrize("cloud", ["aws", "onecloud", "unknown"])
     def test_unsupported_clouds_rejected(self, tmp_path, files, cloud):
         argv = _replace(_argv(tmp_path, files), "--cloud", cloud)
         with pytest.raises(SystemExit) as exit_info:

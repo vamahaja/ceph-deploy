@@ -10,10 +10,14 @@ from ceph_deploy.providers.factory import (
     register_provider,
     registered_clouds,
 )
+from ceph_deploy.providers.ibmc import IbmcProvider
 from ceph_deploy.providers.ocpvirt import OcpVirtProvider
 
 
 class TestRegisteredClouds:
+    def test_ibmc_registered(self):
+        assert "ibmc" in registered_clouds()
+
     def test_ocpvirt_registered(self):
         assert "ocpvirt" in registered_clouds()
 
@@ -26,6 +30,10 @@ class TestRegisteredClouds:
 
 
 class TestGetProvider:
+    def test_ibmc_returns_ibmc_provider(self):
+        p = get_provider("ibmc", cloud_cred={"globals": {}})
+        assert isinstance(p, IbmcProvider)
+
     def test_ocpvirt_returns_ocpvirt_provider(self):
         p = get_provider("ocpvirt", cloud_cred={"globals": {}})
         assert isinstance(p, OcpVirtProvider)
@@ -49,24 +57,26 @@ class TestGetProvider:
     def test_error_message_lists_supported_clouds(self):
         with pytest.raises(UnsupportedCloudError) as exc_info:
             get_provider("unknown-cloud")
-        assert "ocpvirt" in str(exc_info.value)
+        msg = str(exc_info.value)
+        assert "ibmc" in msg
+        assert "ocpvirt" in msg
 
     def test_cloud_cred_forwarded(self):
-        cred = {"globals": {"ocpvirt-credentials": {"token": "k"}}}
-        p = get_provider("ocpvirt", cloud_cred=cred)
+        cred = {"globals": {"ibm-credentials": {"access-key": "k"}}}
+        p = get_provider("ibmc", cloud_cred=cred)
         assert p.cloud_cred == cred
 
     def test_custom_config_forwarded(self):
-        cfg = {"ocpvirt_namespace": "ns"}
-        p = get_provider("ocpvirt", custom_config=cfg)
+        cfg = {"ibmc_spawn_interval": "2.0"}
+        p = get_provider("ibmc", custom_config=cfg)
         assert p.custom_config == cfg
 
     def test_none_cloud_cred_becomes_empty_dict(self):
-        p = get_provider("ocpvirt", cloud_cred=None)
+        p = get_provider("ibmc", cloud_cred=None)
         assert p.cloud_cred == {}
 
     def test_none_custom_config_becomes_empty_dict(self):
-        p = get_provider("ocpvirt", custom_config=None)
+        p = get_provider("ibmc", custom_config=None)
         assert p.custom_config == {}
 
 

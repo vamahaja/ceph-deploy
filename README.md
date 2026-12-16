@@ -19,27 +19,29 @@ uv sync
 ## Usage
 
 `run.py` provisions the systems of the clusters in a cluster configuration on
-the OCP Virt cloud (`--cloud ocpvirt`, the only cloud for now). For each
+OCP Virt (`--cloud ocpvirt`) or IBM Cloud VPC (`--cloud ibmc`). For each
 cluster it creates the systems and prints a summary with the IP addresses.
-SSH access, bootstrap, `--store-file` and the other clouds are added in later
-changes.
+SSH access, bootstrap, `--store-file` and OneCloud are added in later changes.
 
 ```
 uv run python run.py \
     --cluster-conf <cluster-conf.yaml> \
     --vm-conf <vm-conf.yaml> \
-    --cloud ocpvirt \
+    --cloud <ocpvirt|ibmc> \
     --instances-name <name> \
-    --cloud-cred <ocpvirt-cred.yaml> \
-    -c ocpvirt_namespace=<namespace>
+    --cloud-cred <cloud-cred.yaml> \
+    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name>
 ```
 
 See `uv run python run.py --help` for all options.
 
 - `--cloud-cred`: credentials file, see
-  [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml).
+  [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml) or
+  [`docs/ibmc/cred-example.yaml`](docs/ibmc/cred-example.yaml).
 - `-c ocpvirt_namespace=<namespace>` selects `conf/clouds/ocpvirt/<namespace>.yaml`,
   see [`conf/clouds/`](conf/clouds/README.md) for the available namespaces.
+- `-c ibmc_vpc=<name>` optionally selects `conf/clouds/ibmc/<name>.yaml`, see
+  [`docs/ibmc/`](docs/ibmc/README.md).
 - `--instances-name` is the prefix of the instance names; `.` is replaced by
   `-`.
 
@@ -61,12 +63,14 @@ Use `--log-level` and `--disable-console-log` to control the logging.
 
 - [`docs/`](docs/README.md): guides per cloud, e.g.
   [`docs/ocpvirt/`](docs/ocpvirt/README.md) (credentials, namespace configs,
-  sizing, quota checks).
+  sizing, quota checks) and [`docs/ibmc/`](docs/ibmc/README.md) (credentials,
+  VPC platform files, placement, DNS).
 - [`conf/clusters/`](conf/clusters/README.md): cluster definitions
   (`--cluster-conf`).
 - [`conf/vm/`](conf/vm/README.md): VM configurations (`--vm-conf`).
 - [`conf/clouds/`](conf/clouds/README.md): cloud settings, e.g. the OCP Virt
-  namespace configs (`-c ocpvirt_namespace=<name>`).
+  namespace configs (`-c ocpvirt_namespace=<name>`) and IBM Cloud VPC platform
+  files (`-c ibmc_vpc=<name>`).
 
 ## Development
 

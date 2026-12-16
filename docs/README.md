@@ -8,6 +8,7 @@ configurations themselves are in [`conf/`](../conf/).
 
 | Directory | Contents |
 | --- | --- |
+| [`ibmc/`](ibmc/README.md) | IBM Cloud VPC: credentials, VPC platform files, placement and DNS. |
 | [`ocpvirt/`](ocpvirt/README.md) | OCP Virtualization: credentials, namespace configs, sizing and quota checks. |
 
 ## Related configurations

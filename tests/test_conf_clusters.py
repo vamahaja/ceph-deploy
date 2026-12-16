@@ -45,22 +45,26 @@ class _NoopProvisioner:
         return cli.EXIT_OK
 
 
+@pytest.mark.parametrize("cloud", ["ibmc", "ocpvirt"])
 @pytest.mark.parametrize("path", CLUSTERS, ids=_id)
-def test_cli_accepts_the_cluster(path, tmp_path, monkeypatch):
+def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "Provisioner", _NoopProvisioner)
+    custom_arg = (
+        "ibmc_vpc=vpc-cephci" if cloud == "ibmc" else "ocpvirt_namespace=rdu3_ceph_ci"
+    )
     argv = [
         "--cluster-conf",
         str(path),
         "--cloud",
-        "ocpvirt",
+        cloud,
         "--vm-conf",
-        str(VM_CONF_DIR / "ocpvirt" / VM_CONF_FILES["ocpvirt"]),
+        str(VM_CONF_DIR / cloud / VM_CONF_FILES[cloud]),
         "--instances-name",
         "example",
         "--cloud-cred",
-        str(ROOT.parents[1] / "docs" / "ocpvirt" / "cred-example.yaml"),
+        str(ROOT.parents[1] / "docs" / cloud / "cred-example.yaml"),
         "-c",
-        "ocpvirt_namespace=rdu3_ceph_ci",
+        custom_arg,
         "--log-dir",
         str(tmp_path / "logs"),
         "--disable-console-log",
