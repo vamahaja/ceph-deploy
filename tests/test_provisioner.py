@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.provisioner (fake provider, no network)."""
+"""Tests for ceph_deploy.provisioner (fake provider and fake SSH, no network)."""
 
 import pytest
 
@@ -8,7 +8,7 @@ from ceph_deploy.cli import PreparedRun
 from ceph_deploy.config import RunInputs
 from ceph_deploy.exceptions import ProviderError, ValidationError
 from ceph_deploy.providers import factory
-from tests.provision_fakes import FakeProvider, reset_provider
+from tests.provision_fakes import KEY_PATH, FakeProvider, FakeSSH, reset_provider
 
 SECRET = "s3cr3t-pass-phrase"
 
@@ -35,6 +35,16 @@ def _provider(monkeypatch):
     reset_provider()
 
 
+@pytest.fixture(autouse=True)
+def fake_ssh(monkeypatch):
+    return FakeSSH().install(monkeypatch)
+
+
+@pytest.fixture
+def sleeps():
+    return []
+
+
 def make_inputs(tmp_path, **kw):
     for name in ("conf.yaml", "vm-conf.yaml", "cred.yaml"):
         (tmp_path / name).write_text("{}")
@@ -57,15 +67,22 @@ def make_conf(*names):
     }
 
 
-def make_provisioner(tmp_path, conf=None, **kw):
+def make_provisioner(tmp_path, conf=None, sleeps=None, **kw):
     run_dir = tmp_path / "run"
     run_dir.mkdir(exist_ok=True)
     logger = log.setup_logger(run_dir, "debug", disable_console_log=True)
     inputs = make_inputs(tmp_path, **kw)
     prepared = PreparedRun(
-        conf or make_conf("ceph"), {"instance": {}}, {"token": SECRET}
+        conf or make_conf("ceph"), {"instance": {}}, {"token": SECRET}, None
     )
-    return prov.Provisioner(inputs, prepared, run_dir, logger, run_id="RUN123")
+    return prov.Provisioner(
+        inputs,
+        prepared,
+        run_dir,
+        logger,
+        run_id="RUN123",
+        sleep_fn=(sleeps if sleeps is not None else []).append,
+    )
 
 
 def log_text(tmp_path):
@@ -123,8 +140,83 @@ class TestHappyPath:
         assert calls == [("validate", 0)]
 
 
+class TestSsh:
+    def test_connects_to_every_node_and_closes(self, tmp_path, fake_ssh):
+        assert make_provisioner(tmp_path).run() == 0
+        assert sorted(fake_ssh.connected) == ["node1", "node2"]
+        assert sorted(fake_ssh.closed) == ["node1", "node2"]
+
+    def test_hostname_reported_by_the_node_is_adopted(self, tmp_path, fake_ssh, capsys):
+        fake_ssh.hostnames["node1"] = "real-node1.example.com"
+        assert make_provisioner(tmp_path).run() == 0
+        assert "real-node1.example.com" in capsys.readouterr().out
+
+    def test_unusable_reported_hostname_is_ignored(self, tmp_path, fake_ssh, capsys):
+        fake_ssh.hostnames["node1"] = "bad host; rm -rf /"
+        assert make_provisioner(tmp_path).run() == 0
+        out = capsys.readouterr().out
+        assert "node1-vm" in out and "rm -rf" not in out
+
+    def test_ssh_settings_of_the_provider_are_used(self, tmp_path, monkeypatch):
+        nodes = []
+        monkeypatch.setattr(
+            prov.Provisioner, "_connect_node", lambda self, node: nodes.append(node)
+        )
+        assert make_provisioner(tmp_path).run() == 0
+        assert {n.username for n in nodes} == {"cephuser"}
+        assert {n.private_key_path for n in nodes} == {KEY_PATH}
+        assert not any(n.strict_host_key_checking for n in nodes)
+
+    def test_key_override_and_strict_host_keys(self, tmp_path, monkeypatch):
+        nodes = []
+        monkeypatch.setattr(
+            prov.Provisioner, "_connect_node", lambda self, node: nodes.append(node)
+        )
+        p = make_provisioner(
+            tmp_path,
+            ssh_private_key=tmp_path / "mykey",
+            strict_host_key_checking=True,
+        )
+        assert p.run() == 0
+        assert {n.private_key_path for n in nodes} == {str(tmp_path / "mykey")}
+        assert all(n.strict_host_key_checking for n in nodes)
+
+    def test_connect_failures_are_aggregated_and_connections_closed(
+        self, tmp_path, fake_ssh, capsys
+    ):
+        fake_ssh.connect_fail = {"node1": "refused", "node2": "timeout"}
+        assert make_provisioner(tmp_path).run() == 1
+        err = capsys.readouterr().err
+        assert "SSH connect failed on 2 of 2 nodes" in err
+        assert "NOT deleted" in err and "10.1.0.1" in err
+        assert sorted(fake_ssh.closed) == ["node1", "node2"]
+
+
+class TestWait:
+    def test_default_wait_is_15(self, tmp_path, sleeps):
+        assert make_provisioner(tmp_path, sleeps=sleeps).run() == 0
+        assert sleeps == [15]
+
+    def test_provider_wait_is_used(self, tmp_path, sleeps):
+        reset_provider(layout=LAYOUT, post_create_wait_seconds=75)
+        assert make_provisioner(tmp_path, sleeps=sleeps).run() == 0
+        assert sleeps == [75]
+
+    def test_zero_wait_does_not_sleep(self, tmp_path, sleeps):
+        reset_provider(layout=LAYOUT, post_create_wait_seconds=0)
+        assert make_provisioner(tmp_path, sleeps=sleeps).run() == 0
+        assert sleeps == []
+
+    def test_wait_happens_before_connect(self, tmp_path, fake_ssh):
+        order = []
+        p = make_provisioner(tmp_path)
+        p._sleep = lambda s: order.append(("sleep", len(fake_ssh.connected)))
+        assert p.run() == 0
+        assert order == [("sleep", 0)]
+
+
 class TestMultiCluster:
-    def test_two_clusters(self, tmp_path, capsys):
+    def test_two_clusters(self, tmp_path, fake_ssh, capsys):
         layout = {
             "a": [{"node_id": "node1", "ip_address": "10.1.0.1", "roles": ["mon"]}],
             "b": [{"node_id": "node1", "ip_address": "10.2.0.1", "roles": ["mon"]}],
@@ -133,6 +225,7 @@ class TestMultiCluster:
         p = make_provisioner(tmp_path, conf=make_conf("a", "b"))
         assert p.run() == 0
         assert [c["cluster"] for c in FakeProvider.instances[0].calls] == ["a", "b"]
+        assert sorted(fake_ssh.connected) == ["node1", "node1"]
         out = capsys.readouterr().out
         assert "Cluster: a" in out and "Cluster: b" in out
 

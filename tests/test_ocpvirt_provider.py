@@ -7,7 +7,7 @@ import yaml
 
 from ceph_deploy.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.providers import ocpvirt as ocpvirt_pkg
-from ceph_deploy.providers.base import CloudProvider
+from ceph_deploy.providers.base import CloudProvider, SSHSettings, to_cluster_nodes
 from ceph_deploy.providers.factory import get_provider, registered_clouds
 from ceph_deploy.providers.ocpvirt import OcpVirtNode, OcpVirtProvider
 from ceph_deploy.providers.ocpvirt import provider as provider_mod
@@ -34,6 +34,7 @@ CLOUD_CRED = {
     "globals": {
         "ocpvirt-credentials": {
             "token": PLACEHOLDER_BEARER,
+            "private_key_path": "/keys/id_test",
         }
     }
 }
@@ -122,7 +123,7 @@ class TestValidateCredentials:
             prov.validate_credentials()
 
     def test_missing_token(self, conf_dir):
-        cred = {"globals": {"ocpvirt-credentials": {"network": "default"}}}
+        cred = {"globals": {"ocpvirt-credentials": {"private_key_path": "/k"}}}
         prov = OcpVirtProvider(cred, dict(CUSTOM), conf_dir=conf_dir)
         with pytest.raises(ValidationError, match="token"):
             prov.validate_credentials()
@@ -154,6 +155,14 @@ class TestValidateCredentials:
         with pytest.raises(ValidationError) as info:
             prov.validate_credentials()
         assert "bad token" not in str(info.value)
+
+
+class TestSshSettings:
+    def test_user_and_key(self, provider):
+        settings = provider.ssh_settings(object())
+        assert isinstance(settings, SSHSettings)
+        assert settings.username == "cephuser"
+        assert settings.private_key_path == "/keys/id_test"
 
 
 class TestCreateNodes:
@@ -267,13 +276,22 @@ class TestCreateNodes:
         run(provider, conf=conf)
         assert api.count("create", "datavolumes") == 0
 
-    def test_nodes_expose_the_vm_contract(self, provider):
+    def test_to_cluster_nodes_integration(self, provider):
         vms = run(provider)
-        assert vms["node1"].hostname == "ceph-run1-node1-installer"
-        assert vms["node1"].ip_address
-        assert vms["node1"].no_of_volumes == 2
-        assert vms["node1"].role == "installer"
-        assert vms["node2"].subnet.endswith("/24")
+        nodes = to_cluster_nodes(vms, provider.ssh_settings)
+        assert nodes["node1"].username == "cephuser"
+        assert nodes["node1"].private_key_path == "/keys/id_test"
+        assert nodes["node1"].hostname == "ceph-run1-node1-installer"
+        assert nodes["node1"].ipv4_address == vms["node1"].ip_address
+        assert nodes["node1"].no_of_volumes == 2
+        assert nodes["node2"].ipv4_subnet.endswith("/24")
+
+    def test_ssh_key_override(self, provider):
+        vms = run(provider)
+        nodes = to_cluster_nodes(
+            vms, provider.ssh_settings, ssh_private_key_override="/other/key"
+        )
+        assert nodes["node1"].private_key_path == "/other/key"
 
 
 class TestValidationFailures:

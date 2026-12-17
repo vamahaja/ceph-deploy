@@ -1,9 +1,9 @@
 # OCP Virtualization (KubeVirt)
 
 `run.py --cloud ocpvirt` creates the systems of a cluster configuration on
-**OpenShift Virtualization**. The VMs are created through the Kubernetes API
-(KubeVirt + CDI); the compute sizing uses the cluster
-**VirtualMachineClusterInstancetype** profiles. This guide is based on the
+**OpenShift Virtualization** and connects to them over SSH. The VMs are
+created through the Kubernetes API (KubeVirt + CDI); the compute sizing uses
+the cluster **VirtualMachineClusterInstancetype** profiles. This guide is based on the
 [cephci](https://github.com/red-hat-storage/cephci/) `ocpvirt/README.md`.
 
 ## Configuration overview
@@ -38,6 +38,7 @@ globals:
 | `token` | Yes | Bearer token of a ServiceAccount with rights to create VMs, DataVolumes and Secrets in the target namespace |
 | `certificate_authority_data` | Recommended | `certificate-authority-data` from the cluster kubeconfig (base64) |
 | `ssl_ca_cert` | Alternative to the above | Path to a PEM CA bundle |
+| `private_key_path` | No | SSH private key used to access the systems as `cephuser`; `--ssh-private-key` overrides it |
 
 The server URL, namespace, storage class and network come from
 `conf/clouds/ocpvirt/`, not from this file. Keys of the credentials file
@@ -222,7 +223,16 @@ datasources:
   rhel9: datasource://openshift-virtualization-os-images/rhel9
 ```
 
-### 5. Verify the merged config (optional)
+### 5. SSH access
+
+- Create an SSH key pair, e.g.
+  `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_ceph -N ""`.
+- Pass the private key with `--ssh-private-key`; the public key is authorized
+  for `cephuser` and `root` through the cloud-init user data of the VM
+  configuration. Alternatively set `private_key_path` in the credentials file
+  (then the key must already be authorized by the VM configuration).
+
+### 6. Verify the merged config (optional)
 
 ```bash
 uv run python - <<'EOF'
@@ -250,6 +260,7 @@ uv run python run.py \
   --instances-name my-run \
   --vm-conf conf/vm/ocpvirt/rhel-9-latest.yaml \
   --cluster-conf conf/clusters/minimal/4node-3mon-2osd-1client.yaml \
+  --ssh-private-key ~/.ssh/id_ed25519_ceph \
   --log-dir /path/to/logs
 ```
 

@@ -216,7 +216,9 @@ class TestDatasource:
 
 class TestFromSources:
     def test_merge(self, conf_dir):
-        cfg = OcpVirtConfig.from_sources(_cred(), "ns-one", conf_dir)
+        cfg = OcpVirtConfig.from_sources(
+            _cred(private_key_path="~/k"), "ns-one", conf_dir
+        )
         assert cfg.server == "https://api.example.invalid:6443"
         assert cfg.namespace == "ns-runtime"
         assert cfg.storage_class == "sc-one"
@@ -225,6 +227,7 @@ class TestFromSources:
         assert cfg.root_disk_size == "65Gi"
         assert cfg.access_modes == ["ReadWriteOnce"]
         assert cfg.token == PLACEHOLDER_BEARER
+        assert cfg.private_key_path.endswith("/k") and "~" not in cfg.private_key_path
 
     def test_credentials_override_namespace_config(self, conf_dir):
         cfg = OcpVirtConfig.from_sources(

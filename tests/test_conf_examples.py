@@ -119,7 +119,7 @@ class TestOcpVirtNamespaces:
             f"ocpvirt_namespace={path.stem}",
         ]
         inputs = cli.validate_inputs(cli.build_parser().parse_args(argv))
-        prepared = cli.prepare_run(inputs)
+        prepared = cli.prepare_run(inputs, tmp_path)
         log.close_handlers()
         assert len(prepared.conf["globals"]) == 1
         assert prepared.vm_conf["instance"]["create"]

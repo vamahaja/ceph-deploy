@@ -3,7 +3,7 @@
 Three inputs describe an OCP Virtualization run:
 
 * the credential file (``--cloud-cred``): ``globals.ocpvirt-credentials`` with
-  the API ``token`` and optional CA settings (auth only);
+  the API ``token`` and optional CA / SSH key settings (auth only);
 * the namespace config ``conf/clouds/ocpvirt/<ocpvirt_namespace>.yaml`` with the API
   server, namespace, storage class, network and datasource short names;
 * ``--custom-config`` keys (profile, cpu, memory, batch sizes, secure boot).
@@ -347,6 +347,7 @@ class OcpVirtConfig:
     datasources: Dict[str, str] = field(default_factory=dict)
     ca_cert_data: str = field(default="", repr=False)
     ssl_ca_cert: str = ""
+    private_key_path: str = ""
 
     def resolve_image(self, image_name: Any) -> str:
         """Resolve an image name (see :func:`resolve_image_name`)."""
@@ -421,6 +422,7 @@ class OcpVirtConfig:
             datasources={str(k): str(v).strip() for k, v in datasources.items()},
             ca_cert_data=ca_cert_data,
             ssl_ca_cert=ssl_ca_cert,
+            private_key_path=_expand_path(merged.get("private_key_path")),
         )
 
     @classmethod

@@ -1,4 +1,4 @@
-"""YAML loading, cluster-conf/VM configuration validation and run inputs.
+"""YAML loading, cluster-conf/VM configuration validation and preparation.
 
 Everything here works on plain data (dicts, paths) and raises
 :class:`~ceph_deploy.exceptions.ValidationError` on bad input. Error messages
@@ -32,7 +32,10 @@ class RunInputs:
     vm_conf: Path
     instances_name: str
     cloud_cred: Path
+    ssh_private_key: Optional[Path] = None
+    ssh_pub_key: Optional[Path] = None
     custom_config: Dict[str, str] = field(default_factory=dict)
+    strict_host_key_checking: bool = False
 
 
 def expand_path(value: Any) -> Path:
@@ -273,3 +276,182 @@ def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
         raise ValidationError(
             f"The VM configuration image-name has no image for {cloud_type}."
         )
+
+
+def configure_ssh_user(vm_conf: Dict[str, Any], pub_key: str) -> None:
+    """Authorize ``pub_key`` for cephuser and root in the cloud-init setup.
+
+    The framework connects as cephuser and, for privileged operations, as
+    root, so the key is authorized for both. A missing cephuser entry is
+    created with its primary group and passwordless sudo. The operation is
+    idempotent.
+
+    Raises:
+        ValidationError: If ``instance.setup`` is not a valid cloud-config.
+    """
+    instance = vm_conf.setdefault("instance", {})
+
+    try:
+        cloud_config = yaml.safe_load(instance.get("setup") or "") or {}
+    except yaml.YAMLError as exc:
+        raise ValidationError(
+            "The VM configuration instance setup is not valid YAML."
+        ) from exc
+    if not isinstance(cloud_config, dict):
+        raise ValidationError(
+            "The VM configuration instance setup is not a valid cloud-config."
+        )
+
+    groups = cloud_config.get("groups") or []
+    if "cephuser" not in groups:
+        groups.append("cephuser")
+    cloud_config["groups"] = groups
+
+    users = cloud_config.get("users") or []
+
+    def user_entry(name: str, defaults: Dict[str, Any]) -> Dict[str, Any]:
+        for user in users:
+            if isinstance(user, dict) and user.get("name") == name:
+                return user
+        entry = {"name": name, **defaults}
+        users.append(entry)
+        return entry
+
+    for name, defaults in (
+        (
+            "cephuser",
+            {
+                "primary-group": "cephuser",
+                "sudo": "ALL=(ALL) NOPASSWD:ALL",
+                "shell": "/bin/bash",
+            },
+        ),
+        ("root", {}),
+    ):
+        keys = user_entry(name, defaults).setdefault("ssh-authorized-keys", [])
+        if pub_key not in keys:
+            keys.append(pub_key)
+
+    cloud_config["users"] = users
+    cloud_config["disable_root"] = False
+
+    content = yaml.safe_dump(cloud_config, sort_keys=False, default_flow_style=False)
+    instance["setup"] = f"#cloud-config\n{content}"
+
+
+def resolve_ssh_pub_key_path(
+    ssh_private_key: Optional[Any], ssh_pub_key: Optional[Any]
+) -> Path:
+    """Validate the SSH key inputs and return the public key path.
+
+    The public key defaults to ``<private key>.pub``.
+
+    Raises:
+        ValidationError: If a file is missing or no public key can be located.
+    """
+    if ssh_private_key and not expand_path(ssh_private_key).is_file():
+        raise ValidationError("The file provided to --ssh-private-key does not exist.")
+
+    if ssh_pub_key:
+        pub_path = expand_path(ssh_pub_key)
+        if not pub_path.is_file():
+            raise ValidationError("The file provided to --ssh-pub-key does not exist.")
+        return pub_path
+
+    if not ssh_private_key:
+        raise ValidationError("Provide --ssh-pub-key or --ssh-private-key.")
+
+    pub_path = Path(f"{expand_path(ssh_private_key)}.pub")
+    if not pub_path.is_file():
+        raise ValidationError(
+            "Unable to locate the public key. Provide it using --ssh-pub-key or "
+            "place it alongside the private key as <private-key>.pub"
+        )
+    return pub_path
+
+
+def read_ssh_pub_key(ssh_private_key: Optional[Any], ssh_pub_key: Optional[Any]) -> str:
+    """Return the single-line public key content to authorize on the systems.
+
+    Raises:
+        ValidationError: If the key cannot be located or read, is empty, spans
+            several lines or looks like a private key. The content is never
+            included in the message.
+    """
+    pub_path = resolve_ssh_pub_key_path(ssh_private_key, ssh_pub_key)
+    try:
+        content = pub_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValidationError("Unable to read the public key file.") from exc
+
+    if not content:
+        raise ValidationError("The public key file is empty.")
+    if "PRIVATE KEY" in content:
+        raise ValidationError("The file provided as public key contains a private key.")
+    if "\n" in content or "\r" in content or len(content.split()) < 2:
+        raise ValidationError("The public key file must hold a single public key line.")
+    return content
+
+
+def _write_private_yaml(path: Path, data: Mapping[str, Any]) -> None:
+    """Write YAML to ``path`` with mode 0600 (VM configurations can contain keys)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = -1
+            yaml.safe_dump(data, stream, sort_keys=False)
+    finally:
+        if fd != -1:
+            os.close(fd)
+
+
+def prepare_vm_confs(
+    conf: Dict[str, Any],
+    vm_conf: Dict[str, Any],
+    ssh_pub_key: Optional[str],
+    run_dir: Any,
+) -> List[Path]:
+    """Authorize the SSH public key in the VM configurations.
+
+    The top level VM configuration is updated in memory. VM configurations referenced by
+    clusters (``ceph-cluster.vm-conf``) are read again by node creation, so
+    their updated copy is written to ``run_dir`` (mode 0600; the original file
+    is untouched) and the reference in ``conf`` is switched to the copy.
+
+    Returns:
+        Paths of the VM configuration copies written.
+
+    Raises:
+        ValidationError: If a VM configuration cannot be loaded or updated, or the
+            copy cannot be written.
+    """
+    if not ssh_pub_key:
+        return []
+    configure_ssh_user(vm_conf, ssh_pub_key)
+
+    logger = get_logger("config")
+    written: List[Path] = []
+    for index, cluster in enumerate(conf.get("globals") or []):
+        ceph_cluster = cluster.get("ceph-cluster") or {}
+        vm_conf_path = ceph_cluster.get("vm-conf")
+        if not vm_conf_path:
+            continue
+
+        cluster_vm_conf = load_yaml_mapping(
+            vm_conf_path, f"the VM configuration of globals[{index}]"
+        )
+        configure_ssh_user(cluster_vm_conf, ssh_pub_key)
+
+        updated = Path(run_dir) / f"vm-conf-{index}-{Path(str(vm_conf_path)).name}"
+        try:
+            _write_private_yaml(updated, cluster_vm_conf)
+        except OSError as exc:
+            raise ValidationError(
+                "Unable to write the updated cluster VM configuration."
+            ) from exc
+
+        ceph_cluster["vm-conf"] = str(updated)
+        written.append(updated)
+        logger.info("Updated cluster VM configuration: %s", updated)
+    return written

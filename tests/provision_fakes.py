@@ -1,10 +1,12 @@
-"""Fakes shared by the provisioner and CLI tests (no network)."""
+"""Fakes shared by the provisioner and CLI tests (no network, no SSH)."""
 
 from typing import Any, Dict, List, Optional
 
-from ceph_deploy.exceptions import NodeError
-from ceph_deploy.models import RolesContainer
-from ceph_deploy.providers.base import CloudProvider
+from ceph_deploy.exceptions import NodeError, SSHError
+from ceph_deploy.models import ClusterNode, RolesContainer
+from ceph_deploy.providers.base import CloudProvider, SSHSettings
+
+KEY_PATH = "/keys/id_test"
 
 
 class FakeVM:
@@ -38,10 +40,12 @@ class FakeProvider(CloudProvider):
     """Provider whose behaviour is set through class attributes by the tests."""
 
     name = "fake"
+    post_create_wait_seconds = 15
     # cluster name -> list of FakeVM kwargs
     layout: Dict[str, List[Dict[str, Any]]] = {}
     fail_on_cluster: Optional[str] = None
     validate_error: Optional[Exception] = None
+    ssh: SSHSettings = SSHSettings(username="cephuser", private_key_path=KEY_PATH)
     instances: List["FakeProvider"] = []
 
     def __init__(self, cloud_cred=None, custom_config=None, **_kwargs):
@@ -78,15 +82,59 @@ class FakeProvider(CloudProvider):
             vms[vm.id] = vm
         return vms
 
+    def ssh_settings(self, vm_node):
+        return self.ssh
+
 
 def reset_provider(**attrs):
     """Reset the class-level settings of :class:`FakeProvider`."""
     defaults = {
+        "post_create_wait_seconds": 15,
         "layout": {},
         "fail_on_cluster": None,
         "validate_error": None,
+        "ssh": SSHSettings(username="cephuser", private_key_path=KEY_PATH),
         "instances": [],
     }
     defaults.update(attrs)
     for key, value in defaults.items():
         setattr(FakeProvider, key, value)
+
+
+class FakeSSH:
+    """Replaces the SSH methods of ClusterNode; configured per node id."""
+
+    def __init__(self):
+        self.connect_fail: Dict[str, str] = {}
+        self.disks: Dict[str, List[str]] = {}
+        self.disk_fail: Dict[str, str] = {}
+        self.hostnames: Dict[str, str] = {}
+        self.connected: List[str] = []
+        self.closed: List[str] = []
+        self.commands: List[str] = []
+
+    def install(self, monkeypatch):
+        fake = self
+
+        def connect(node, root=False):
+            if node.id in fake.connect_fail:
+                raise SSHError(fake.connect_fail[node.id])
+            fake.connected.append(node.id)
+
+        def exec_command(node, cmd, timeout=600, check_ec=True, as_root=False):
+            fake.commands.append(cmd)
+            return fake.hostnames.get(node.id, f"{node.id}.example.com") + "\n", "", 0
+
+        def get_data_disks(node):
+            if node.id in fake.disk_fail:
+                raise SSHError(fake.disk_fail[node.id])
+            return list(fake.disks.get(node.id, []))
+
+        def close(node):
+            fake.closed.append(node.id)
+
+        monkeypatch.setattr(ClusterNode, "connect", connect)
+        monkeypatch.setattr(ClusterNode, "exec_command", exec_command)
+        monkeypatch.setattr(ClusterNode, "get_data_disks", get_data_disks)
+        monkeypatch.setattr(ClusterNode, "close", close)
+        return self

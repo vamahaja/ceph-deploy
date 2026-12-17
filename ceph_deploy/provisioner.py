@@ -1,26 +1,33 @@
-"""Provisioner: create the systems of the clusters of a run.
+"""Provisioner: create the systems of the clusters of a run and connect to them.
 
 Flow of :meth:`Provisioner.run`::
 
-    provider -> validate credentials -> create nodes (per cluster) -> summary
+    provider -> validate credentials -> create nodes (per cluster)
+             -> wait -> SSH connect (concurrent) -> summary
 
 Systems that were created are never deleted, also not when a later step
 fails: they are kept for debugging and listed in the failure message.
 """
 
 import logging
+import re
 import sys
+import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from ceph_deploy.config import RunInputs
 from ceph_deploy.exceptions import CephDeployError, ValidationError
 from ceph_deploy.logger import LOG_FILE_NAME, generate_run_id, redact
-from ceph_deploy.providers.base import CloudProvider
+from ceph_deploy.models import Cluster, ClusterNode
+from ceph_deploy.providers.base import CloudProvider, to_cluster_nodes
 from ceph_deploy.providers.factory import get_provider
+from ceph_deploy.ssh import run_on_nodes
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
+
+_HOSTNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
 
 
 class Provisioner:
@@ -33,24 +40,28 @@ class Provisioner:
         run_dir: Path,
         logger: logging.Logger,
         run_id: Optional[str] = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         """Create the provisioner.
 
         Args:
             inputs: Validated command line inputs.
             prepared: :class:`ceph_deploy.cli.PreparedRun` (validated conf,
-                VM configuration and cloud credentials).
-            run_dir: Run directory (log file).
+                VM configuration and cloud credentials; the conf points at the
+                per-cluster VM configuration copies of the run directory).
+            run_dir: Run directory (log file, VM configuration copies).
             logger: Logger of the run; details go here, never secrets.
             run_id: Run identifier used in the names of the systems
                 (generated when omitted).
+            sleep_fn: Sleep function of the post-creation wait (tests).
         """
         self.inputs = inputs
         self.prepared = prepared
         self.run_dir = Path(run_dir)
         self.logger = logger
         self.run_id = run_id or generate_run_id()
-        self.clusters: Dict[str, Dict[str, Any]] = {}
+        self._sleep = sleep_fn
+        self.clusters: List[Cluster] = []
         self._created: List[str] = []
         self._creating = False  # set once a provider may have created systems
 
@@ -60,7 +71,8 @@ class Provisioner:
         Returns:
             0 on success, 1 on failure (a message is printed to stderr and
             the systems that exist are kept). ``KeyboardInterrupt`` is
-            re-raised after the kept systems were reported.
+            re-raised after the kept systems were reported and the SSH
+            connections closed.
         """
         try:
             self._provision()
@@ -71,6 +83,8 @@ class Provisioner:
         except Exception as exc:
             self._report_failure(exc)
             return EXIT_FAILURE
+        finally:
+            self._close()
         self._print_summary()
         return EXIT_OK
 
@@ -84,9 +98,16 @@ class Provisioner:
 
         self._creating = True
         for ceph_cluster in entries:
-            name = ceph_cluster.get("name", "ceph")
-            self.clusters[name] = self._create_cluster(provider, ceph_cluster)
+            self.clusters.append(self._create_cluster(provider, ceph_cluster))
         self.logger.info("Done creating instances")
+
+        wait = int(provider.post_create_wait_seconds)
+        if wait > 0:
+            self.logger.info("Waiting %ds for the instances to be available", wait)
+            self._sleep(wait)
+
+        nodes = [node for cluster in self.clusters for node in cluster]
+        run_on_nodes(nodes, self._connect_node, "SSH connect")
 
     def _cluster_entries(self) -> List[Dict[str, Any]]:
         """Return the ``ceph-cluster`` mappings; names must be unique."""
@@ -103,7 +124,7 @@ class Provisioner:
 
     def _create_cluster(
         self, provider: CloudProvider, ceph_cluster: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    ) -> Cluster:
         name = ceph_cluster.get("name", "ceph")
         self.logger.info("Creating the systems of cluster %s", name)
         vms = provider.create_nodes(
@@ -118,7 +139,38 @@ class Provisioner:
                 f"{name}: {getattr(vm, 'id', '?')} "
                 f"{getattr(vm, 'hostname', '?')} {getattr(vm, 'ip_address', '?')}"
             )
-        return vms
+
+        override = self.inputs.ssh_private_key
+        nodes = to_cluster_nodes(
+            vms,
+            provider.ssh_settings,
+            ssh_private_key_override=str(override) if override else None,
+            strict_host_key_checking=self.inputs.strict_host_key_checking,
+        )
+        return Cluster(name, nodes.values())
+
+    def _connect_node(self, node: ClusterNode) -> None:
+        """Connect as cephuser and root and adopt the hostname the node reports."""
+        node.connect(root=True)
+        out, _, _ = node.exec_command("hostname")
+        hostname = (out.strip().splitlines() or [""])[0].strip()
+        if _HOSTNAME_RE.match(hostname):
+            node.hostname = hostname
+        else:
+            self.logger.warning(
+                "Node %s reported an unusable hostname; keeping %s",
+                node.id,
+                node.hostname,
+            )
+
+    def _close(self) -> None:
+        """Close every SSH connection; never raises."""
+        for cluster in self.clusters:
+            for node in cluster:
+                try:
+                    node.close()
+                except Exception:
+                    self.logger.debug("Closing a connection failed", exc_info=True)
 
     def _print_kept(self, headline: str) -> None:
         """Tell the user which systems were kept (stderr)."""
@@ -157,12 +209,12 @@ class Provisioner:
     def _print_summary(self) -> None:
         """Print the provisioned systems; no key or credential is shown."""
         print("\nProvisioned systems:")
-        for name, vms in self.clusters.items():
-            print(f"  Cluster: {name}")
-            for key, vm in vms.items():
-                roles = ",".join(vm.role.to_list(exclude_pool=True))
+        for cluster in self.clusters:
+            print(f"  Cluster: {cluster.name}")
+            for node in cluster:
+                roles = ",".join(node.roles.to_list(exclude_pool=True))
                 print(
-                    f"    {key:<8s} {vm.hostname:<40s} "
-                    f"{str(vm.ip_address):<40s} {roles}"
+                    f"    {node.id:<8s} {node.hostname:<40s} "
+                    f"{str(node.ip_address):<40s} {roles}"
                 )
         print(f"\nRun directory : {self.run_dir}")

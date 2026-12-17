@@ -201,6 +201,85 @@ class TestValidateInputs:
             )
 
 
+class TestSshOptions:
+    PUB_KEY = "ssh-ed25519 AAAAplaceholder test@example.invalid"
+
+    @staticmethod
+    def key_pair(tmp_path):
+        private = tmp_path / "id_test"
+        private.write_text("private")
+        Path(f"{private}.pub").write_text(TestSshOptions.PUB_KEY)
+        return private
+
+    def test_defaults(self, tmp_path, files):
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        assert args.ssh_private_key is None and args.ssh_pub_key is None
+        assert args.strict_host_key_checking is False
+        inputs = cli.validate_inputs(args)
+        assert inputs.ssh_private_key is None and inputs.ssh_pub_key is None
+        assert inputs.strict_host_key_checking is False
+
+    def test_private_key_selects_the_public_key_next_to_it(self, tmp_path, files):
+        private = self.key_pair(tmp_path)
+        argv = _argv(
+            tmp_path,
+            files,
+            "--ssh-private-key",
+            str(private),
+            "--strict-host-key-checking",
+        )
+        inputs = cli.validate_inputs(cli.build_parser().parse_args(argv))
+        assert inputs.ssh_private_key == private
+        assert inputs.ssh_pub_key == Path(f"{private}.pub")
+        assert inputs.strict_host_key_checking is True
+
+    def test_missing_private_key(self, tmp_path, files):
+        argv = _argv(tmp_path, files, "--ssh-private-key", str(tmp_path / "none"))
+        with pytest.raises(ValidationError, match="--ssh-private-key"):
+            cli.validate_inputs(cli.build_parser().parse_args(argv))
+
+    def test_missing_public_key(self, tmp_path, files):
+        private = tmp_path / "id_test"
+        private.write_text("private")
+        argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
+        with pytest.raises(ValidationError, match="public key"):
+            cli.validate_inputs(cli.build_parser().parse_args(argv))
+
+    def test_public_key_is_authorized_in_the_vm_conf(self, tmp_path, files):
+        private = self.key_pair(tmp_path)
+        argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
+        assert cli.main(argv) == cli.EXIT_OK
+        prepared = FakeRunner.instances[0].prepared
+        assert prepared.ssh_pub_key == self.PUB_KEY
+        setup = yaml.safe_load(prepared.vm_conf["instance"]["setup"])
+        users = {user["name"]: user for user in setup["users"]}
+        assert self.PUB_KEY in users["cephuser"]["ssh-authorized-keys"]
+        assert self.PUB_KEY in users["root"]["ssh-authorized-keys"]
+
+    def test_vm_conf_is_untouched_without_ssh_options(self, tmp_path, files):
+        assert cli.main(_argv(tmp_path, files)) == cli.EXIT_OK
+        prepared = FakeRunner.instances[0].prepared
+        assert prepared.ssh_pub_key is None
+        assert prepared.vm_conf == VM_CONF
+
+    def test_cluster_vm_conf_copy_is_written_to_the_run_dir(self, tmp_path, files):
+        private = self.key_pair(tmp_path)
+        cluster_vm_conf = tmp_path / "cluster-vm.yaml"
+        cluster_vm_conf.write_text(yaml.safe_dump(VM_CONF))
+        conf = yaml.safe_load(files["conf"].read_text())
+        conf["globals"][0]["ceph-cluster"]["vm-conf"] = str(cluster_vm_conf)
+        files["conf"].write_text(yaml.safe_dump(conf))
+        argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
+        assert cli.main(argv) == cli.EXIT_OK
+        copy = FakeRunner.instances[0].prepared.conf["globals"][0]["ceph-cluster"][
+            "vm-conf"
+        ]
+        assert Path(copy).parent == tmp_path / "logs"
+        assert stat.S_IMODE(Path(copy).stat().st_mode) == 0o600
+        assert self.PUB_KEY in Path(copy).read_text()
+        assert self.PUB_KEY not in cluster_vm_conf.read_text()
+
+
 class TestMain:
     def test_runs_provisioner_with_prepared_data(self, tmp_path, files):
         assert cli.main(_argv(tmp_path, files)) == cli.EXIT_OK

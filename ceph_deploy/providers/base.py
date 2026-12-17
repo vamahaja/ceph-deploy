@@ -1,19 +1,37 @@
 """CloudProvider abstract base class, VMNode contract and SSHSettings.
 
 :class:`VMNode` is the minimum contract any provider VM object must satisfy so
-the provisioner can report the systems without caring which cloud it is on.
+the provisioner can build :class:`~ceph_deploy.models.ClusterNode` objects
+without caring which cloud it is on.
 
 :class:`CloudProvider` is the ABC every cloud provider subclasses.
 
-:class:`SSHSettings` is a dataclass that providers return from
-:meth:`CloudProvider.ssh_settings`.
+:class:`SSHSettings` is a small dataclass that providers return from
+:meth:`CloudProvider.ssh_settings`; the provisioner uses it, together with the
+CLI ``--ssh-private-key`` override, to build ``ClusterNode`` objects.
+
+:func:`to_cluster_nodes` is a concrete helper that assembles ``ClusterNode``
+objects from a dict of ``VMNode`` objects and the per-cloud ``SSHSettings``.
 """
 
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 
-from ceph_deploy.models import RolesContainer
+from ceph_deploy.exceptions import NodeError
+from ceph_deploy.models import ClusterNode, RolesContainer
+
+logger = logging.getLogger("ceph_deploy.providers.base")
+
+# Role that marks Windows iSCSI-client nodes; they are skipped because they
+# cannot be SSH-connected by the provisioner.
+WIN_ISCSI_ROLE = "win-iscsi-clients"
+
+# Default wait (seconds) between VM creation and first SSH attempt.
+# Providers that need a longer warm-up should set post_create_wait_seconds on
+# their class (e.g. 75 for OneCloud).
+DEFAULT_POST_CREATE_WAIT = 15
 
 # Default wait (seconds) between VM creation and first SSH attempt.
 DEFAULT_POST_CREATE_WAIT = 15
@@ -22,9 +40,10 @@ DEFAULT_POST_CREATE_WAIT = 15
 class VMNode:
     """Structural contract for provider VM objects.
 
-    Provider-specific VM classes (``OcpVirtNode``, …) must expose at least
-    these attributes. No formal interface enforcement is done here so provider
-    classes can remain plain or @dataclass, as preferred.
+    Provider-specific VM classes (``OcpVirtNode``, ``IbmcNode``, …) must
+    expose at least these attributes. Attribute access is used directly by
+    :func:`to_cluster_nodes`; no formal interface enforcement is done here so
+    provider classes can remain plain or @dataclass, as preferred.
 
     Required attributes
     -------------------
@@ -103,6 +122,9 @@ class SSHSettings:
 class CloudProvider(ABC):
     """Abstract base class for all cloud providers.
 
+    Sub-tasks 5–7 implement ``OcpVirtProvider``, ``IbmcProvider`` and
+    ``OneCloudProvider`` as concrete subclasses.
+
     Class attributes
     ----------------
     name : str
@@ -144,3 +166,100 @@ class CloudProvider(ABC):
         Returns:
             Mapping of node-key (e.g. ``"node1"``) to a :class:`VMNode`.
         """
+
+    @abstractmethod
+    def ssh_settings(self, vm_node: Any) -> SSHSettings:
+        """Return SSH credentials for *vm_node*.
+
+        The provisioner calls this once per VM to build
+        :class:`~ceph_deploy.models.ClusterNode` objects generically.
+        """
+
+
+def to_cluster_nodes(
+    vms: Dict[str, Any],
+    ssh_settings_fn,
+    *,
+    use_ipv6: bool = False,
+    ssh_private_key_override: Optional[str] = None,
+    strict_host_key_checking: bool = False,
+    extra_roles: Optional[Dict[str, Iterable[str]]] = None,
+) -> Dict[str, ClusterNode]:
+    """Build :class:`~ceph_deploy.models.ClusterNode` objects from a VM dict.
+
+    Args:
+        vms: Mapping of node-key → :class:`VMNode` (as returned by
+            :meth:`CloudProvider.create_nodes`).
+        ssh_settings_fn: Callable ``(vm_node) -> SSHSettings``.  Pass
+            ``provider.ssh_settings`` directly.
+        use_ipv6: Passed to each :class:`~ceph_deploy.models.ClusterNode`.
+        ssh_private_key_override: When set, replaces the provider's
+            ``private_key_path`` for every node (honours ``--ssh-private-key``).
+        strict_host_key_checking: Forwarded to SSH connections.
+        extra_roles: Optional mapping of node-key → additional roles.
+
+    Returns:
+        Mapping of node-key → :class:`~ceph_deploy.models.ClusterNode`.
+        Nodes whose role is *only* :data:`WIN_ISCSI_ROLE` are skipped with a
+        logged warning (Windows iSCSI clients cannot be SSH-connected).
+
+    Raises:
+        :class:`~ceph_deploy.exceptions.NodeError`: If any VM is missing a
+            required attribute.
+    """
+    nodes: Dict[str, ClusterNode] = {}
+    for node_key, vm in vms.items():
+        try:
+            role = getattr(vm, "role", None)
+            if role is None:
+                role = RolesContainer()
+            elif not isinstance(role, RolesContainer):
+                role = RolesContainer(role)
+        except Exception as exc:
+            raise NodeError(
+                f"Node {node_key!r}: cannot read role attribute: {exc}"
+            ) from exc
+
+        # Skip Windows iSCSI-client nodes; they cannot be SSH-connected.
+        role_list = role.to_list(exclude_pool=True)
+        if role_list == [WIN_ISCSI_ROLE]:
+            logger.warning(
+                "Node %r has role '%s' and will be skipped "
+                "(Windows iSCSI clients are not supported).",
+                node_key,
+                WIN_ISCSI_ROLE,
+            )
+            continue
+
+        try:
+            settings = ssh_settings_fn(vm)
+        except Exception as exc:
+            raise NodeError(f"Node {node_key!r}: ssh_settings() raised: {exc}") from exc
+
+        key_path = ssh_private_key_override or settings.private_key_path
+
+        if extra_roles:
+            for r in extra_roles.get(node_key, []):
+                role.append(r)
+
+        node = ClusterNode(
+            id=getattr(vm, "id", node_key),
+            hostname=getattr(vm, "hostname", ""),
+            ipv4_address=getattr(vm, "ip_address", ""),
+            username=settings.username,
+            ipv4_subnet=getattr(vm, "subnet", None) or None,
+            ipv6_address=getattr(vm, "ipv6_address", None),
+            ipv6_subnet=getattr(vm, "ipv6_subnet", None),
+            use_ipv6=use_ipv6,
+            roles=role,
+            no_of_volumes=getattr(vm, "no_of_volumes", 0),
+            root_username=settings.root_username,
+            private_key_path=key_path,
+            private_key_password=settings.private_key_password,
+            bootstrap_key_path=settings.bootstrap_key_path,
+            bootstrap_key_password=settings.bootstrap_key_password,
+            vm_node=vm,
+            strict_host_key_checking=strict_host_key_checking,
+        )
+        nodes[node_key] = node
+    return nodes
