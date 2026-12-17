@@ -25,5 +25,5 @@ configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](.
   `README.md`, and add a row to the layout table.
 - Keep credential examples next to the guide, named `cred-example.yaml`, with
   placeholders only; never commit secrets, keys or real hostnames.
-  `tests/test_conf_examples.py` validates the examples and scans every YAML
+  `tests/unit/test_conf_examples.py` validates the examples and scans every YAML
   file below this directory for secrets and real hosts.

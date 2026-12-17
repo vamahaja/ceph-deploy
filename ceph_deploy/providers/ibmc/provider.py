@@ -22,8 +22,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
-from ceph_deploy.config import load_yaml_mapping
-from ceph_deploy.exceptions import NodeError, ProviderError, ValidationError
+from ceph_deploy.core.config import load_yaml_mapping
+from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.providers.base import CloudProvider, SSHSettings
 from ceph_deploy.providers.common import retry, run_in_batches
 from ceph_deploy.providers.factory import register_provider

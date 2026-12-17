@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional
 
-from ceph_deploy.exceptions import NodeError, ProviderError, ValidationError
+from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.providers.ocpvirt.api import KubeApi
 from ceph_deploy.providers.ocpvirt.config import (
     OcpVirtConfig,

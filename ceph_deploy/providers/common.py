@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import wraps
 from typing import Any, Callable, Iterable, List, Optional, Tuple, Type
 
-from ceph_deploy.exceptions import NodeError
+from ceph_deploy.core.exceptions import NodeError
 
 logger = logging.getLogger("ceph_deploy.providers.common")
 
@@ -175,7 +175,7 @@ def run_in_batches(
     Port of cephci's ``_run_in_batches`` with these additions:
 
     * Errors from individual workers are collected across all batches and
-      re-raised together as a :class:`~ceph_deploy.exceptions.NodeError` after
+      re-raised together as a :class:`~ceph_deploy.core.exceptions.NodeError` after
       all batches have run, so that every failure is surfaced in one go.
     * ``batch_size`` must be a positive integer; a non-positive or
       non-integer value raises :class:`ValueError` immediately.
@@ -193,7 +193,7 @@ def run_in_batches(
 
     Raises:
         :class:`ValueError`: If *batch_size* is not a positive integer.
-        :class:`~ceph_deploy.exceptions.NodeError`: If one or more workers
+        :class:`~ceph_deploy.core.exceptions.NodeError`: If one or more workers
             raised.  The message lists each failure.
     """
     if (

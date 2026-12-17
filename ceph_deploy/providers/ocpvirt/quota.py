@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from kubernetes.utils.quantity import parse_quantity
 
-from ceph_deploy.exceptions import ProviderError, ValidationError
+from ceph_deploy.core.exceptions import ProviderError, ValidationError
 from ceph_deploy.providers.ocpvirt.api import KubeApi
 from ceph_deploy.providers.ocpvirt.resources import (
     INSTANCETYPE_GROUP,

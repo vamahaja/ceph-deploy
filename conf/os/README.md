@@ -68,4 +68,4 @@ instance:
 - Only public SSH keys belong in an OS configuration; never commit private keys,
   passwords or tokens.
 - Add a row to the table above, and a case to
-  `tests/test_conf_examples.py`, which validates the OS configurations.
+  `tests/unit/test_conf_examples.py`, which validates the OS configurations.

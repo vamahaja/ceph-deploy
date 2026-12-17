@@ -12,7 +12,7 @@ reported as an error and left untouched.
 import logging
 from typing import Any, Iterable, Optional
 
-from ceph_deploy.exceptions import NodeError
+from ceph_deploy.core.exceptions import NodeError
 from ceph_deploy.providers.ocpvirt.api import (
     POLL_INTERVAL,
     POLL_TIMEOUT,
