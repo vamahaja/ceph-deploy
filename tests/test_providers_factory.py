@@ -3,7 +3,7 @@
 import pytest
 
 from ceph_deploy.exceptions import UnsupportedCloudError
-from ceph_deploy.providers.base import CloudProvider
+from ceph_deploy.providers.base import CloudProvider, SSHSettings
 from ceph_deploy.providers.factory import (
     _REGISTRY,
     get_provider,
@@ -97,6 +97,9 @@ class TestRegisterProvider:
             def create_nodes(self, cc, inv, run_id, inst, cc2):
                 return {}
 
+            def ssh_settings(self, vm):
+                return SSHSettings(username="u")
+
         try:
             register_provider(_TestCloud)
             assert "test-factory-cloud-xyz" in _REGISTRY
@@ -120,6 +123,9 @@ class TestRegisterProvider:
             def create_nodes(self, cc, inv, run_id, inst, cc2):
                 return {}
 
+            def ssh_settings(self, vm):
+                return SSHSettings(username="u")
+
         with pytest.raises(ValueError, match="name"):
             register_provider(_NoName)
 
@@ -137,6 +143,9 @@ class TestRegisterProvider:
 
             def create_nodes(self, cc, inv, run_id, inst, cc2):
                 return {}
+
+            def ssh_settings(self, vm):
+                return SSHSettings(username="u")
 
         try:
             result = register_provider(_DecoCloud)

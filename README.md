@@ -20,8 +20,9 @@ uv sync
 
 `run.py` provisions the systems of the clusters in a cluster configuration on
 OCP Virt (`--cloud ocpvirt`) or IBM Cloud VPC (`--cloud ibmc`). For each
-cluster it creates the systems and prints a summary with the IP addresses.
-SSH access, bootstrap, `--store-file` and OneCloud are added in later changes.
+cluster it creates the systems, connects to them over SSH and prints a summary
+with the IP addresses. Disk capture, `--store-file` and OneCloud are added in
+later changes.
 
 ```
 uv run python run.py \
@@ -30,7 +31,8 @@ uv run python run.py \
     --cloud <ocpvirt|ibmc> \
     --instances-name <name> \
     --cloud-cred <cloud-cred.yaml> \
-    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name>
+    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name> \
+    --ssh-private-key <path-to-private-key>
 ```
 
 See `uv run python run.py --help` for all options.
@@ -44,13 +46,25 @@ See `uv run python run.py --help` for all options.
   [`docs/ibmc/`](docs/ibmc/README.md).
 - `--instances-name` is the prefix of the instance names; `.` is replaced by
   `-`.
+- `--ssh-private-key`: key used to access the systems as `cephuser` (and
+  `root`). Its public key (`<private key>.pub`, or `--ssh-pub-key`) is
+  authorized for both users through the cloud-init user data. Without it the
+  `private_key_path` of the credentials file is used.
+- `--strict-host-key-checking`: only accept hosts from `known_hosts`. By
+  default the host keys of newly created systems are accepted.
+- Concurrent SSH work is limited by `CEPH_DEPLOY_CONNECT_CONCURRENCY`
+  (default 32).
+
+After the systems are created the tool waits 15 seconds, then connects as
+`cephuser` and `root` (with retries and exponential backoff) and adopts the
+hostname each system reports.
 
 Systems that were created are NOT deleted when a run fails or is interrupted;
 the summary and the log file list them so they can be removed manually.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | All systems were created. |
+| 0 | All systems were created and are reachable over SSH. |
 | 1 | The run failed. |
 | 2 | Usage or validation error. |
 | 130 | Interrupted (Ctrl-C). |

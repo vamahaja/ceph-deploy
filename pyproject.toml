@@ -12,6 +12,7 @@ requires-python = ">=3.12,<3.13"
 # (both python-dateutil<3; checked again on 2026-12-15 with 3.28.2). Revisit
 # when both relax that bound.
 dependencies = [
+    "paramiko==5.1.0",
     "PyYAML==6.0.5",
     "kubernetes==37.0.3",
     "ibm-vpc==0.36.1",

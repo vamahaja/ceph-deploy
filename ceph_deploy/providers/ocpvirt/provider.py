@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 from ceph_deploy.config import load_yaml_mapping
 from ceph_deploy.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.models import RolesContainer
-from ceph_deploy.providers.base import CloudProvider
+from ceph_deploy.providers.base import CloudProvider, SSHSettings
 from ceph_deploy.providers.common import generate_node_name, retry, run_in_batches
 from ceph_deploy.providers.factory import register_provider
 from ceph_deploy.providers.ocpvirt.api import KubeApi, Poller
@@ -44,6 +44,7 @@ from ceph_deploy.providers.ocpvirt.volumes import DataVolumeManager
 
 logger = logging.getLogger("ceph_deploy.providers.ocpvirt.provider")
 
+SSH_USERNAME = "cephuser"
 RETRY_EXCEPTIONS = (NodeError, ProviderError)
 RETRY_TRIES = 3
 RETRY_DELAY = 10
@@ -136,6 +137,14 @@ class OcpVirtProvider(CloudProvider):
         """
         custom = OcpVirtCustomConfig.from_mapping(self.custom_config)
         self._resolve_config(custom)
+
+    def ssh_settings(self, vm_node: Any) -> SSHSettings:
+        """Return ``cephuser`` and the ``private_key_path`` of the credentials."""
+        custom = OcpVirtCustomConfig.from_mapping(self.custom_config)
+        config = self._resolve_config(custom)
+        return SSHSettings(
+            username=SSH_USERNAME, private_key_path=config.private_key_path
+        )
 
     def create_nodes(
         self,
@@ -399,4 +408,4 @@ class OcpVirtProvider(CloudProvider):
             volumes.cleanup(job.volume_names)
 
 
-__all__: Tuple[str, ...] = ("OcpVirtProvider",)
+__all__: Tuple[str, ...] = ("OcpVirtProvider", "SSH_USERNAME")

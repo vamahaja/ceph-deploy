@@ -1,9 +1,14 @@
 """Tests for ceph_deploy.config."""
 
+import stat
+
 import pytest
+import yaml
 
 from ceph_deploy import config
 from ceph_deploy.exceptions import ValidationError
+
+PUB_KEY = "ssh-rsa AAAAB3placeholder test@example"
 
 
 def _conf(**cluster):
@@ -209,3 +214,177 @@ class TestValidateVmConf:
 
     def test_onecloud_ignores_image_name(self):
         config.validate_vm_conf(_vm_conf(**{"image-name": 5}), "onecloud")
+
+
+class TestConfigureSshUser:
+    def test_authorizes_key_for_cephuser_and_root_idempotently(self):
+        vm_conf = {"instance": {"setup": "#cloud-config\nusers:\n  - name: foo\n"}}
+
+        config.configure_ssh_user(vm_conf, PUB_KEY)
+        config.configure_ssh_user(vm_conf, PUB_KEY)
+
+        assert vm_conf["instance"]["setup"].startswith("#cloud-config\n")
+        cloud_config = yaml.safe_load(vm_conf["instance"]["setup"])
+        users = {user["name"]: user for user in cloud_config["users"]}
+        assert set(users) == {"foo", "cephuser", "root"}
+        assert users["cephuser"]["ssh-authorized-keys"] == [PUB_KEY]
+        assert users["cephuser"]["sudo"] == "ALL=(ALL) NOPASSWD:ALL"
+        assert users["root"]["ssh-authorized-keys"] == [PUB_KEY]
+        assert cloud_config["groups"] == ["cephuser"]
+        assert cloud_config["disable_root"] is False
+
+    def test_existing_entries_keep_other_keys(self):
+        setup = "users:\n  - name: cephuser\n    ssh-authorized-keys: [old]\n"
+        vm_conf = {"instance": {"setup": setup}}
+        config.configure_ssh_user(vm_conf, PUB_KEY)
+        users = {
+            u["name"]: u for u in yaml.safe_load(vm_conf["instance"]["setup"])["users"]
+        }
+        assert users["cephuser"]["ssh-authorized-keys"] == ["old", PUB_KEY]
+
+    def test_creates_instance_section(self):
+        vm_conf = {}
+        config.configure_ssh_user(vm_conf, PUB_KEY)
+        assert "cephuser" in vm_conf["instance"]["setup"]
+
+    def test_invalid_cloud_config_has_no_content(self):
+        with pytest.raises(ValidationError) as err:
+            config.configure_ssh_user(
+                {"instance": {"setup": "a: [secret-value"}}, "key"
+            )
+        assert "secret-value" not in str(err.value)
+
+    def test_non_mapping_cloud_config(self):
+        with pytest.raises(ValidationError, match="cloud-config"):
+            config.configure_ssh_user({"instance": {"setup": "- a"}}, "key")
+
+
+class TestReadSshPubKey:
+    def test_falls_back_to_private_key_counterpart(self, tmp_path):
+        private = tmp_path / "id_test"
+        private.write_text("private")
+        (tmp_path / "id_test.pub").write_text(f"{PUB_KEY}\n")
+        assert config.read_ssh_pub_key(str(private), None) == PUB_KEY
+
+    def test_explicit_pub_key_wins(self, tmp_path):
+        private = tmp_path / "id_test"
+        private.write_text("private")
+        (tmp_path / "id_test.pub").write_text("ssh-rsa other other\n")
+        pub = tmp_path / "custom.pub"
+        pub.write_text(PUB_KEY)
+        assert config.read_ssh_pub_key(str(private), str(pub)) == PUB_KEY
+
+    def test_pub_key_only(self, tmp_path):
+        pub = tmp_path / "custom.pub"
+        pub.write_text(PUB_KEY)
+        assert config.read_ssh_pub_key(None, str(pub)) == PUB_KEY
+
+    def test_tilde_is_expanded(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        (tmp_path / "k.pub").write_text(PUB_KEY)
+        assert config.read_ssh_pub_key(None, "~/k.pub") == PUB_KEY
+
+    def test_missing_private_key(self, tmp_path):
+        with pytest.raises(ValidationError, match="--ssh-private-key"):
+            config.read_ssh_pub_key(str(tmp_path / "none"), None)
+
+    def test_missing_explicit_public_key(self, tmp_path):
+        with pytest.raises(ValidationError, match="--ssh-pub-key"):
+            config.read_ssh_pub_key(None, str(tmp_path / "none.pub"))
+
+    def test_missing_public_key_counterpart(self, tmp_path):
+        private = tmp_path / "id_test"
+        private.write_text("private")
+        with pytest.raises(ValidationError, match="public key"):
+            config.read_ssh_pub_key(str(private), None)
+
+    def test_no_key_at_all(self):
+        with pytest.raises(ValidationError):
+            config.read_ssh_pub_key(None, None)
+
+    def test_empty_public_key(self, tmp_path):
+        pub = tmp_path / "key.pub"
+        pub.write_text("  \n")
+        with pytest.raises(ValidationError, match="empty"):
+            config.read_ssh_pub_key(None, str(pub))
+
+    def test_private_key_given_as_public_key_is_not_echoed(self, tmp_path):
+        pub = tmp_path / "key.pub"
+        pub.write_text(
+            "-----BEGIN OPENSSH PRIVATE KEY-----\nsecret-value\n"
+            "-----END OPENSSH PRIVATE KEY-----\n"
+        )
+        with pytest.raises(ValidationError) as err:
+            config.read_ssh_pub_key(None, str(pub))
+        assert "secret-value" not in str(err.value)
+
+    def test_multi_line_public_key_rejected(self, tmp_path):
+        pub = tmp_path / "key.pub"
+        pub.write_text(f"{PUB_KEY}\n{PUB_KEY}\n")
+        with pytest.raises(ValidationError, match="single"):
+            config.read_ssh_pub_key(None, str(pub))
+
+
+class TestPrepareVmConfs:
+    @staticmethod
+    def _cluster_vm_conf(tmp_path):
+        path = tmp_path / "cluster-inv.yaml"
+        path.write_text(yaml.safe_dump({"instance": {"create": {"a": 1}, "setup": ""}}))
+        return str(path)
+
+    def test_cluster_vm_conf_copy_written_privately(self, tmp_path):
+        run_dir = tmp_path / "run"
+        run_dir.mkdir()
+        cluster_inv = self._cluster_vm_conf(tmp_path)
+        conf = {"globals": [{"ceph-cluster": {"name": "ceph", "vm-conf": cluster_inv}}]}
+        vm_conf = {"instance": {"create": {"a": 1}}}
+
+        written = config.prepare_vm_confs(conf, vm_conf, PUB_KEY, run_dir)
+
+        assert "cephuser" in vm_conf["instance"]["setup"]
+        updated = conf["globals"][0]["ceph-cluster"]["vm-conf"]
+        assert written == [run_dir / "vm-conf-0-cluster-inv.yaml"]
+        assert updated == str(written[0])
+        assert stat.S_IMODE(written[0].stat().st_mode) == 0o600
+        content = yaml.safe_load(written[0].read_text())
+        assert PUB_KEY in content["instance"]["setup"]
+        # the original file is left untouched
+        assert PUB_KEY not in open(cluster_inv).read()
+
+    def test_existing_copy_is_made_private(self, tmp_path):
+        run_dir = tmp_path / "run"
+        run_dir.mkdir()
+        existing = run_dir / "vm-conf-0-cluster-inv.yaml"
+        existing.write_text("old")
+        existing.chmod(0o644)
+        conf = {
+            "globals": [{"ceph-cluster": {"vm-conf": self._cluster_vm_conf(tmp_path)}}]
+        }
+
+        config.prepare_vm_confs(conf, {"instance": {}}, PUB_KEY, run_dir)
+
+        assert stat.S_IMODE(existing.stat().st_mode) == 0o600
+
+    def test_no_key_leaves_conf_untouched(self, tmp_path):
+        cluster_inv = self._cluster_vm_conf(tmp_path)
+        conf = {"globals": [{"ceph-cluster": {"vm-conf": cluster_inv}}]}
+        vm_conf = {}
+        assert config.prepare_vm_confs(conf, vm_conf, None, tmp_path) == []
+        assert vm_conf == {}
+        assert conf["globals"][0]["ceph-cluster"]["vm-conf"] == cluster_inv
+
+    def test_clusters_without_vm_conf_are_skipped(self, tmp_path):
+        conf = {"globals": [{"ceph-cluster": {"name": "ceph"}}]}
+        assert config.prepare_vm_confs(conf, {}, PUB_KEY, tmp_path) == []
+
+    def test_missing_cluster_vm_conf(self, tmp_path):
+        conf = {"globals": [{"ceph-cluster": {"vm-conf": str(tmp_path / "none.yaml")}}]}
+        with pytest.raises(ValidationError, match="VM configuration"):
+            config.prepare_vm_confs(conf, {}, PUB_KEY, tmp_path)
+
+    def test_unwritable_run_dir(self, tmp_path):
+        conf = {
+            "globals": [{"ceph-cluster": {"vm-conf": self._cluster_vm_conf(tmp_path)}}]
+        }
+        with pytest.raises(ValidationError, match="Unable to write"):
+            config.prepare_vm_confs(conf, {}, PUB_KEY, tmp_path / "missing")

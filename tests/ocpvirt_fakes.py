@@ -41,6 +41,7 @@ def make_config(**overrides: Any) -> OcpVirtConfig:
         token=PLACEHOLDER_BEARER,
         network="default",
         datasources={"rhel9": "datasource://os-images/rhel9"},
+        private_key_path="/keys/id_test",
     )
     values.update(overrides)
     return OcpVirtConfig(**values)

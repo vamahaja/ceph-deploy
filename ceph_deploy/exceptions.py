@@ -28,3 +28,7 @@ class UnsupportedCloudError(ProviderError):
 
 class NodeError(CephDeployError):
     """A node could not be created, reached or inspected."""
+
+
+class SSHError(NodeError):
+    """An SSH connection or remote command failed."""

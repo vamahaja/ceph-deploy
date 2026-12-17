@@ -15,3 +15,5 @@ globals:
     # certificate_authority_data: "<base64-encoded-ca-pem>"
     # Alternative: path to a PEM CA bundle
     # ssl_ca_cert: "~/ca.crt"
+    # Private key used for SSH to cephuser (can be overridden by --ssh-private-key)
+    private_key_path: "~/.ssh/id_ed25519"

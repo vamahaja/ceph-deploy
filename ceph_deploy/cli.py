@@ -17,6 +17,9 @@ from ceph_deploy.config import (
     expand_path,
     load_yaml_mapping,
     parse_custom_config,
+    prepare_vm_confs,
+    read_ssh_pub_key,
+    resolve_ssh_pub_key_path,
     validate_conf,
     validate_vm_conf,
 )
@@ -95,6 +98,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Cloud credentials file.",
     )
     parser.add_argument(
+        "--ssh-private-key",
+        metavar="PATH",
+        help="Private key used to access the systems as cephuser.",
+    )
+    parser.add_argument(
+        "--ssh-pub-key",
+        metavar="PATH",
+        help="Public key authorized for cephuser and root on the systems "
+        "(default: <ssh-private-key>.pub).",
+    )
+    parser.add_argument(
         "-c",
         "--custom-config",
         action="append",
@@ -103,6 +117,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="KEY=VALUE",
         help="Provisioning option of the cloud, e.g. ocpvirt_namespace "
         "(mandatory for ocpvirt). Repeatable.",
+    )
+    parser.add_argument(
+        "--strict-host-key-checking",
+        action="store_true",
+        help="Reject SSH host keys that are not already known instead of "
+        "accepting the keys of newly created systems (default: accept).",
     )
     parser.add_argument(
         "--log-level",
@@ -179,13 +199,23 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     if cloud == "ocpvirt":
         _validate_ocpvirt_namespace(custom_config)
 
+    ssh_private_key = None
+    if args.ssh_private_key:
+        ssh_private_key = _require_file(args.ssh_private_key, "--ssh-private-key")
+    ssh_pub_key = None
+    if args.ssh_private_key or args.ssh_pub_key:
+        ssh_pub_key = resolve_ssh_pub_key_path(args.ssh_private_key, args.ssh_pub_key)
+
     return RunInputs(
         cloud=cloud,
         cluster_conf=cluster_conf,
         vm_conf=vm_conf,
         instances_name=instances_name,
         cloud_cred=cloud_cred,
+        ssh_private_key=ssh_private_key,
+        ssh_pub_key=ssh_pub_key,
         custom_config=custom_config,
+        strict_host_key_checking=bool(args.strict_host_key_checking),
     )
 
 
@@ -196,15 +226,21 @@ class PreparedRun:
     conf: Dict[str, Any]
     vm_conf: Dict[str, Any]
     cloud_cred: Dict[str, Any]
+    ssh_pub_key: Optional[str]
 
 
-def prepare_run(inputs: RunInputs) -> PreparedRun:
-    """Load the YAML inputs and validate them.
+def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
+    """Load the YAML inputs, validate them and prepare the VM configurations.
 
     The cloud credentials are only checked to be a YAML mapping here; their
-    content is interpreted by the provider.
+    content is interpreted by the provider. The SSH public key is authorized
+    in the VM configurations (copies are written to ``run_dir``).
     """
     logger = get_logger("cli")
+    ssh_pub_key = None
+    if inputs.ssh_pub_key:
+        ssh_pub_key = read_ssh_pub_key(inputs.ssh_private_key, inputs.ssh_pub_key)
+
     conf = load_yaml_mapping(inputs.cluster_conf, "--cluster-conf")
     vm_conf = load_yaml_mapping(inputs.vm_conf, "--vm-conf")
     cloud_cred = load_yaml_mapping(inputs.cloud_cred, "--cloud-cred")
@@ -221,7 +257,9 @@ def prepare_run(inputs: RunInputs) -> PreparedRun:
 
     validate_conf(conf)
     validate_vm_conf(vm_conf, inputs.cloud)
-    return PreparedRun(conf, vm_conf, cloud_cred)
+
+    prepare_vm_confs(conf, vm_conf, ssh_pub_key, run_dir)
+    return PreparedRun(conf, vm_conf, cloud_cred, ssh_pub_key)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -247,7 +285,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     logger.info("Run id: %s, run directory: %s", run_id, run_dir)
     try:
-        prepared = prepare_run(inputs)
+        prepared = prepare_run(inputs, run_dir)
         return Provisioner(inputs, prepared, run_dir, logger, run_id).run()
     except CephDeployError as exc:
         logger.error("Run failed: %s", exc)
