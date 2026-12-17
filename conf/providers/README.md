@@ -105,6 +105,6 @@ profile: bx2-2x8
 - Only the datasources used by the OS configurations in `conf/os/<provider>/` are
   kept.
 - Never commit tokens, keys or passwords; they belong in the credentials file.
-- Add a row to the table above. `tests/test_conf_examples.py` validates every
+- Add a row to the table above. `tests/unit/test_conf_examples.py` validates every
   file of `ocpvirt/` and `ibmc/` against the OS configurations and the provider
   validation.

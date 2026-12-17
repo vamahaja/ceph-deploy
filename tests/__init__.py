@@ -1,1 +1,1 @@
-"""Unit tests for ceph_deploy."""
+"""Tests for ceph_deploy."""

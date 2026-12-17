@@ -21,8 +21,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, List, Mapping, Optional
 
-from ceph_deploy.exceptions import ValidationError
-from ceph_deploy.models import RolesContainer
+from ceph_deploy.core.exceptions import ValidationError
+from ceph_deploy.core.models import RolesContainer
 from ceph_deploy.providers.common import generate_node_name
 from ceph_deploy.providers.ibmc.config import IbmcConfig, validate_name
 

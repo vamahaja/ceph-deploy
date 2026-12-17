@@ -15,7 +15,7 @@ Three inputs are merged into one :class:`IbmcConfig`:
 ``--custom-config``
     ``ibmc_vpc``, ``ibmc_profile``, ``ibmc_spawn_interval``, ``ibmc_max_workers``.
 
-All problems raise :class:`~ceph_deploy.exceptions.ValidationError`; messages
+All problems raise :class:`~ceph_deploy.core.exceptions.ValidationError`; messages
 never contain credential values.
 """
 
@@ -28,8 +28,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 
-from ceph_deploy.config import load_yaml_mapping
-from ceph_deploy.exceptions import ValidationError
+from ceph_deploy.core.config import load_yaml_mapping
+from ceph_deploy.core.exceptions import ValidationError
 
 logger = logging.getLogger("ceph_deploy.providers.ibmc.config")
 

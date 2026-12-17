@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from kubernetes import client
 
-from ceph_deploy.exceptions import ValidationError
+from ceph_deploy.core.exceptions import ValidationError
 from ceph_deploy.providers.ocpvirt.config import (
     DATASOURCE_PREFIX,
     DEFAULT_SECURE_BOOT,

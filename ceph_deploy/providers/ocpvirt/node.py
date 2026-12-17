@@ -11,8 +11,8 @@ import ipaddress
 import logging
 from typing import Any, Dict, List, Optional
 
-from ceph_deploy.exceptions import NodeError
-from ceph_deploy.models import RolesContainer
+from ceph_deploy.core.exceptions import NodeError
+from ceph_deploy.core.models import RolesContainer
 from ceph_deploy.providers.base import VMNode
 from ceph_deploy.providers.ocpvirt.api import (
     IP_POLL_TIMEOUT,

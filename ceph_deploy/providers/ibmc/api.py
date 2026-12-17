@@ -31,7 +31,7 @@ from ibm_cloud_sdk_core.http_adapter import SSLHTTPAdapter
 from ibm_vpc import VpcV1
 from requests.exceptions import RequestException
 
-from ceph_deploy.exceptions import ProviderError, ValidationError
+from ceph_deploy.core.exceptions import ProviderError, ValidationError
 from ceph_deploy.providers.ibmc.config import DEFAULT_DNS_SERVICE_URL, IbmcConfig
 
 logger = logging.getLogger("ceph_deploy.providers.ibmc.api")

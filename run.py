@@ -3,7 +3,7 @@
 
 import sys
 
-from ceph_deploy.cli import main
+from ceph_deploy.cli.provision import main
 
 if __name__ == "__main__":
     sys.exit(main())

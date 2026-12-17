@@ -14,7 +14,7 @@ for each built-in provider.  Third-party providers can call
 import logging
 from typing import Any, Dict, Optional, Type
 
-from ceph_deploy.exceptions import UnsupportedCloudError
+from ceph_deploy.core.exceptions import UnsupportedCloudError
 from ceph_deploy.providers.base import CloudProvider
 
 logger = logging.getLogger("ceph_deploy.providers.factory")
@@ -69,7 +69,7 @@ def get_provider(
     Args:
         provider: Provider name (e.g. ``"ibmc"``, ``"ocpvirt"``).
             ``"aws"`` is not supported; it will raise
-            :class:`~ceph_deploy.exceptions.UnsupportedCloudError` with a
+            :class:`~ceph_deploy.core.exceptions.UnsupportedCloudError` with a
             clear message.
         credentials: Loaded credentials mapping (from ``--credentials``).
         custom_config: Parsed ``--custom-config`` values.
@@ -82,7 +82,7 @@ def get_provider(
         An instantiated :class:`~ceph_deploy.providers.base.CloudProvider`.
 
     Raises:
-        :class:`~ceph_deploy.exceptions.UnsupportedCloudError`: If the provider is
+        :class:`~ceph_deploy.core.exceptions.UnsupportedCloudError`: If the provider is
             not registered. The message lists the supported provider names.
     """
     target = provider or cloud or ""

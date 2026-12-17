@@ -53,6 +53,6 @@ globals:
   (and a row in the layout table) for a new component.
 - Name the file after its topology, e.g. `4node-3mon-2osd-1client.yaml`.
 - Use placeholders only; never commit credentials, keys or real hostnames.
-- Add a row to the clusters table above. `tests/test_conf_clusters.py`
+- Add a row to the clusters table above. `tests/unit/test_conf_clusters.py`
   validates every file below this directory, and requires it to be in a
   component directory.

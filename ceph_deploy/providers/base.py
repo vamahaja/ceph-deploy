@@ -1,7 +1,7 @@
 """CloudProvider abstract base class, VMNode contract and SSHSettings.
 
 :class:`VMNode` is the minimum contract any provider VM object must satisfy so
-the provisioner can build :class:`~ceph_deploy.models.ClusterNode` objects
+the provisioner can build :class:`~ceph_deploy.core.models.ClusterNode` objects
 without caring which cloud it is on.
 
 :class:`CloudProvider` is the ABC every cloud provider subclasses.
@@ -19,8 +19,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, Optional
 
-from ceph_deploy.exceptions import NodeError
-from ceph_deploy.models import ClusterNode, RolesContainer
+from ceph_deploy.core.exceptions import NodeError
+from ceph_deploy.core.models import ClusterNode, RolesContainer
 
 logger = logging.getLogger("ceph_deploy.providers.base")
 
@@ -139,7 +139,7 @@ class CloudProvider(ABC):
 
     @abstractmethod
     def validate_credentials(self) -> None:
-        """Raise :class:`~ceph_deploy.exceptions.ValidationError` on bad creds.
+        """Raise :class:`~ceph_deploy.core.exceptions.ValidationError` on bad creds.
 
         Called before any VMs are created so the user gets an early failure
         with a clear message rather than a mid-run crash.
@@ -172,7 +172,7 @@ class CloudProvider(ABC):
         """Return SSH credentials for *vm_node*.
 
         The provisioner calls this once per VM to build
-        :class:`~ceph_deploy.models.ClusterNode` objects generically.
+        :class:`~ceph_deploy.core.models.ClusterNode` objects generically.
         """
 
 
@@ -185,26 +185,26 @@ def to_cluster_nodes(
     strict_host_key_checking: bool = False,
     extra_roles: Optional[Dict[str, Iterable[str]]] = None,
 ) -> Dict[str, ClusterNode]:
-    """Build :class:`~ceph_deploy.models.ClusterNode` objects from a VM dict.
+    """Build :class:`~ceph_deploy.core.models.ClusterNode` objects from a VM dict.
 
     Args:
         vms: Mapping of node-key → :class:`VMNode` (as returned by
             :meth:`CloudProvider.create_nodes`).
         ssh_settings_fn: Callable ``(vm_node) -> SSHSettings``.  Pass
             ``provider.ssh_settings`` directly.
-        use_ipv6: Passed to each :class:`~ceph_deploy.models.ClusterNode`.
+        use_ipv6: Passed to each :class:`~ceph_deploy.core.models.ClusterNode`.
         ssh_private_key_override: When set, replaces the provider's
             ``private_key_path`` for every node (honours ``--ssh-private-key``).
         strict_host_key_checking: Forwarded to SSH connections.
         extra_roles: Optional mapping of node-key → additional roles.
 
     Returns:
-        Mapping of node-key → :class:`~ceph_deploy.models.ClusterNode`.
+        Mapping of node-key → :class:`~ceph_deploy.core.models.ClusterNode`.
         Nodes whose role is *only* :data:`WIN_ISCSI_ROLE` are skipped with a
         logged warning (Windows iSCSI clients cannot be SSH-connected).
 
     Raises:
-        :class:`~ceph_deploy.exceptions.NodeError`: If any VM is missing a
+        :class:`~ceph_deploy.core.exceptions.NodeError`: If any VM is missing a
             required attribute.
     """
     nodes: Dict[str, ClusterNode] = {}

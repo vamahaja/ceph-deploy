@@ -20,8 +20,8 @@ import logging
 import socket
 from typing import Any, Callable, Dict, List, Optional
 
-from ceph_deploy.exceptions import NodeError, ValidationError
-from ceph_deploy.models import RolesContainer
+from ceph_deploy.core.exceptions import NodeError, ValidationError
+from ceph_deploy.core.models import RolesContainer
 from ceph_deploy.providers.base import VMNode
 from ceph_deploy.providers.ibmc.api import IbmcApi, IbmcApiError, Waiter
 from ceph_deploy.providers.ibmc.config import IbmcConfig

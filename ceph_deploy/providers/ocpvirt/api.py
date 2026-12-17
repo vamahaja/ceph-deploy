@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from kubernetes import client
 
-from ceph_deploy.exceptions import ProviderError
+from ceph_deploy.core.exceptions import ProviderError
 from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
 
 logger = logging.getLogger("ceph_deploy.providers.ocpvirt.api")

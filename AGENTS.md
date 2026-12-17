@@ -10,12 +10,16 @@ This repository contains Ceph cluster deployment scripts used for testing with
 
 ## Project structure
 
-`run.py` is the entry point; the code is in `ceph_deploy/` (providers in
-`ceph_deploy/providers/<provider>/`) and the tests are in `tests/`. Cluster
+`run.py` is the entry point; the code is in `ceph_deploy/`: `cli/` (the tools;
+`cli/provision.py` provisions clusters), `core/` (exceptions, logger, SSH,
+models, configuration), `providers/` (`providers/<provider>/` and the
+provisioner) and, later, `ceph/` (Ceph operations). Dependencies only point
+down: `cli` -> `providers` -> `core`. The unit tests are in `tests/unit/`.
+Cluster
 topologies are in `topologies/`, platform and OS configurations are in `conf/`
 (`os/`, `providers/`), and the guides with their placeholder-only credential
 examples are in `docs/<provider>/`. When a file under `topologies/`, `conf/` or
-`docs/` changes, `tests/test_conf_examples.py` must still pass: it loads each
+`docs/` changes, `tests/unit/test_conf_examples.py` must still pass: it loads each
 file through the real validation code.
 
 ## Guidelines
