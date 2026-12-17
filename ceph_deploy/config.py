@@ -1,4 +1,4 @@
-"""YAML loading, cluster-conf/VM configuration validation and preparation.
+"""YAML loading, topology/OS configuration validation and preparation.
 
 Everything here works on plain data (dicts, paths) and raises
 :class:`~ceph_deploy.exceptions.ValidationError` on bad input. Error messages
@@ -27,15 +27,35 @@ _NODE_KEY_RE = re.compile(r"^node\d+$")
 class RunInputs:
     """Validated command line inputs; paths are absolute and expanded."""
 
-    cloud: str
-    cluster_conf: Path
-    vm_conf: Path
-    instances_name: str
-    cloud_cred: Path
+    provider: str
+    topology: Path
+    os_conf: Path
+    env: str
+    credentials: Path
     ssh_private_key: Optional[Path] = None
     ssh_pub_key: Optional[Path] = None
     custom_config: Dict[str, str] = field(default_factory=dict)
     strict_host_key_checking: bool = False
+
+    @property
+    def cloud(self) -> str:
+        return self.provider
+
+    @property
+    def cluster_conf(self) -> Path:
+        return self.topology
+
+    @property
+    def vm_conf(self) -> Path:
+        return self.os_conf
+
+    @property
+    def instances_name(self) -> str:
+        return self.env
+
+    @property
+    def cloud_cred(self) -> Path:
+        return self.credentials
 
 
 def expand_path(value: Any) -> Path:
@@ -71,7 +91,7 @@ def load_yaml_file(path: Any, label: str = "file") -> Any:
 
     Args:
         path: File to read (``~`` is expanded).
-        label: Option name used in error messages, e.g. ``--cluster-conf``.
+        label: Option name used in error messages, e.g. ``--topology``.
 
     Raises:
         ValidationError: If the file cannot be read or parsed. The parser
@@ -148,7 +168,7 @@ def _node_entries(ceph_cluster: Mapping[str, Any], cluster_idx: int) -> Dict[str
 
 
 def validate_conf(conf: Any) -> None:
-    """Validate the cluster configuration (``--cluster-conf``).
+    """Validate the cluster configuration (``--topology``).
 
     Rules:
         * ``globals`` is a non-empty list of mappings, each with a
@@ -207,7 +227,7 @@ def validate_conf(conf: Any) -> None:
 
 
 def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
-    """Validate the VM configuration (``--vm-conf``) independently of the provider.
+    """Validate the OS configuration (``--os-conf``) independently of the provider.
 
     Rules:
         * The VM configuration is a non-empty mapping with an ``instance`` mapping.

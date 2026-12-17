@@ -1,11 +1,11 @@
 ---
-# Placeholder credential file for --cloud ocpvirt (auth only).
-# Use with: --cloud-cred <your copy> --custom-config ocpvirt_namespace=<name>
+# Placeholder credential file for --provider ocpvirt (auth only).
+# Use with: --credentials <your copy> --custom-config ocpvirt_namespace=<name>
 # Never commit a filled-in copy. The values below are fake: they only satisfy
 # the format checks; replace every one of them (tests/test_conf_examples.py
 # loads this file through the provider validation).
 #
-# API server, namespace, storage and network come from conf/clouds/ocpvirt/<name>.yaml.
+# API server, namespace, storage and network come from conf/providers/ocpvirt/<name>.yaml.
 
 globals:
   ocpvirt-credentials:

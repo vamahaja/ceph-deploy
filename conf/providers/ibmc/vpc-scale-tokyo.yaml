@@ -15,7 +15,7 @@
 #   sn-jp-tok-N-common
 # cluster and common are not attached. The provisioner creates one interface.
 #
-# Images: no per-node image-name; the VM configuration (--vm-conf) selects them.
+# Images: no per-node image-name; the OS configuration (--os-conf) selects them.
 # SSH key: ci-user-rsa-fips
 #
 # Per-node flavor: a node may override the run-wide `profile` with either

@@ -92,7 +92,7 @@ class Provisioner:
         entries = self._cluster_entries()
 
         provider = get_provider(
-            self.inputs.cloud, self.prepared.cloud_cred, self.inputs.custom_config
+            self.inputs.provider, self.prepared.credentials, self.inputs.custom_config
         )
         provider.validate_credentials()
 
@@ -113,7 +113,7 @@ class Provisioner:
         """Return the ``ceph-cluster`` mappings; names must be unique."""
         entries = []
         names = set()
-        for item in self.prepared.conf.get("globals") or []:
+        for item in self.prepared.topology.get("globals") or []:
             ceph_cluster = item["ceph-cluster"]
             name = ceph_cluster.get("name", "ceph")
             if name in names:
@@ -129,9 +129,9 @@ class Provisioner:
         self.logger.info("Creating the systems of cluster %s", name)
         vms = provider.create_nodes(
             ceph_cluster,
-            self.prepared.vm_conf,
+            self.prepared.os_conf,
             self.run_id,
-            self.inputs.instances_name,
+            self.inputs.env,
             self.inputs.custom_config,
         )
         for vm in vms.values():
@@ -179,17 +179,17 @@ class Provisioner:
             lines.append(
                 "Systems that were already created were NOT deleted; they are "
                 "kept for debugging and must be removed manually "
-                f"(run id {self.run_id}, instances name "
-                f"{self.inputs.instances_name})."
+                f"(run id {self.run_id}, env "
+                f"{self.inputs.env})."
             )
             lines.append("Created systems:")
             lines.extend(f"  {entry}" for entry in self._created)
         elif self._creating:
             lines.append(
-                "No systems were reported by the provider. Check the cloud for "
+                "No systems were reported by the provider. Check the provider for "
                 "leftovers (nothing is deleted by this tool; "
-                f"run id {self.run_id}, instances name "
-                f"{self.inputs.instances_name})."
+                f"run id {self.run_id}, env "
+                f"{self.inputs.env})."
             )
         else:
             lines.append("No systems were created.")

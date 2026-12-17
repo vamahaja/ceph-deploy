@@ -1,15 +1,15 @@
 ---
-# OCP Virtualization VM configuration for RHEL 9 (latest).
-# Use with: --cloud ocpvirt --vm-conf conf/vm/ocpvirt/rhel-9-latest.yaml
+# OCP Virtualization OS configuration for RHEL 10 (latest).
+# Use with: --provider ocpvirt --os-conf conf/os/ocpvirt/rhel-10-latest.yaml
 #
-# Prefer this for IBM Ceph 8.x BVTs with --platform rhel-9 (el9cp host RPMs).
-# Short datasource names resolve via datasources in conf/clouds/ocpvirt/<name>.yaml.
+# Prefer this for RHCS BVTs with --platform rhel-10.
+# Short datasource names resolve via datasources in conf/providers/ocpvirt/<name>.yaml.
 
-version_id: "9"
+version_id: "10"
 id: rhel
 instance:
   create:
-    image-name: datasource://rhel9
+    image-name: datasource://rhel10
 
   setup: |
     #cloud-config

@@ -46,14 +46,14 @@ def sleeps():
 
 
 def make_inputs(tmp_path, **kw):
-    for name in ("conf.yaml", "vm-conf.yaml", "cred.yaml"):
+    for name in ("conf.yaml", "os-conf.yaml", "cred.yaml"):
         (tmp_path / name).write_text("{}")
     values = dict(
-        cloud="ocpvirt",
-        cluster_conf=tmp_path / "conf.yaml",
-        vm_conf=tmp_path / "vm-conf.yaml",
-        instances_name="my-vms",
-        cloud_cred=tmp_path / "cred.yaml",
+        provider="ocpvirt",
+        topology=tmp_path / "conf.yaml",
+        os_conf=tmp_path / "os-conf.yaml",
+        env="my-vms",
+        credentials=tmp_path / "cred.yaml",
     )
     values.update(kw)
     return RunInputs(**values)
