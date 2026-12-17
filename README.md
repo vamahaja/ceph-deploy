@@ -18,33 +18,33 @@ uv sync
 
 ## Usage
 
-`run.py` provisions the systems of the clusters in a cluster configuration on
-OCP Virt (`--cloud ocpvirt`) or IBM Cloud VPC (`--cloud ibmc`). For each
+`run.py` provisions the systems of the clusters in a cluster topology on
+OCP Virt (`--provider ocpvirt`) or IBM Cloud VPC (`--provider ibmc`). For each
 cluster it creates the systems, connects to them over SSH and prints a summary
 with the IP addresses. Disk capture, `--store-file` and OneCloud are added in
 later changes.
 
 ```
 uv run python run.py \
-    --cluster-conf <cluster-conf.yaml> \
-    --vm-conf <vm-conf.yaml> \
-    --cloud <ocpvirt|ibmc> \
-    --instances-name <name> \
-    --cloud-cred <cloud-cred.yaml> \
+    --topology <topology.yaml> \
+    --os-conf <os-conf.yaml> \
+    --provider <ocpvirt|ibmc> \
+    --env <name> \
+    --credentials <credentials.yaml> \
     -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name> \
     --ssh-private-key <path-to-private-key>
 ```
 
 See `uv run python run.py --help` for all options.
 
-- `--cloud-cred`: credentials file, see
+- `--credentials`: credentials file, see
   [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml) or
   [`docs/ibmc/cred-example.yaml`](docs/ibmc/cred-example.yaml).
-- `-c ocpvirt_namespace=<namespace>` selects `conf/clouds/ocpvirt/<namespace>.yaml`,
-  see [`conf/clouds/`](conf/clouds/README.md) for the available namespaces.
-- `-c ibmc_vpc=<name>` optionally selects `conf/clouds/ibmc/<name>.yaml`, see
+- `-c ocpvirt_namespace=<namespace>` selects `conf/providers/ocpvirt/<namespace>.yaml`,
+  see [`conf/providers/`](conf/providers/README.md) for the available namespaces.
+- `-c ibmc_vpc=<name>` optionally selects `conf/providers/ibmc/<name>.yaml`, see
   [`docs/ibmc/`](docs/ibmc/README.md).
-- `--instances-name` is the prefix of the instance names; `.` is replaced by
+- `--env` is the prefix of the instance names; `.` is replaced by
   `-`.
 - `--ssh-private-key`: key used to access the systems as `cephuser` (and
   `root`). Its public key (`<private key>.pub`, or `--ssh-pub-key`) is
@@ -75,14 +75,14 @@ Use `--log-level` and `--disable-console-log` to control the logging.
 
 ## Documentation
 
-- [`docs/`](docs/README.md): guides per cloud, e.g.
+- [`docs/`](docs/README.md): guides per provider, e.g.
   [`docs/ocpvirt/`](docs/ocpvirt/README.md) (credentials, namespace configs,
   sizing, quota checks) and [`docs/ibmc/`](docs/ibmc/README.md) (credentials,
   VPC platform files, placement, DNS).
-- [`conf/clusters/`](conf/clusters/README.md): cluster definitions
-  (`--cluster-conf`).
-- [`conf/vm/`](conf/vm/README.md): VM configurations (`--vm-conf`).
-- [`conf/clouds/`](conf/clouds/README.md): cloud settings, e.g. the OCP Virt
+- [`topologies/`](topologies/README.md): cluster topology definitions
+  (`--topology`).
+- [`conf/os/`](conf/os/README.md): OS configurations (`--os-conf`).
+- [`conf/providers/`](conf/providers/README.md): provider settings, e.g. the OCP Virt
   namespace configs (`-c ocpvirt_namespace=<name>`) and IBM Cloud VPC platform
   files (`-c ibmc_vpc=<name>`).
 

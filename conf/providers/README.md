@@ -1,17 +1,17 @@
-# Cloud configurations
+# Provider configurations
 
-Non-secret settings of the clouds, used together with the credentials passed
-to `run.py` with `--cloud-cred` (examples are in [`docs/`](../../docs/README.md)).
+Non-secret settings of the providers, used together with the credentials passed
+to `run.py` with `--credentials` (examples are in [`docs/`](../../docs/README.md)).
 The `ocpvirt` and `ibmc` files are the templates used by
 [cephci](https://github.com/red-hat-storage/cephci/) (`conf/ocpvirt/` and
 `conf/ibmc/`), so they hold the real settings of the test clouds:
 
 ```
-uv run python run.py --cluster-conf conf/clusters/<component>/<file>.yaml \
-  --cloud ocpvirt \
-  --vm-conf conf/vm/ocpvirt/<file>.yaml \
-  --cloud-cred <your copy of docs/ocpvirt/cred-example.yaml> \
-  --instances-name <name> \
+uv run python run.py --topology topologies/<component>/<file>.yaml \
+  --provider ocpvirt \
+  --os-conf conf/os/ocpvirt/<file>.yaml \
+  --credentials <your copy of docs/ocpvirt/cred-example.yaml> \
+  --env <name> \
   -c ocpvirt_namespace=<file name without .yaml>
 ```
 
@@ -21,7 +21,7 @@ configurations.
 
 ## Layout
 
-Cloud configurations are grouped in one directory per cloud:
+Provider configurations are grouped in one directory per provider:
 
 | Directory | Contents |
 | --- | --- |
@@ -50,9 +50,9 @@ access_modes:
 - `subnet` is a hint used when the guest subnet cannot be derived.
 - `root_disk_size` defaults to `80Gi`; `access_modes` defaults to
   `ReadWriteOnce`.
-- `datasources` maps the short image names of the VM configurations
+- `datasources` maps the short image names of the OS configurations
   (`datasource://rhel9`) to full datasource URLs.
-- The credentials (token, CA) belong in the `--cloud-cred` file, not here. Keys
+- The credentials (token, CA) belong in the `--credentials` file, not here. Keys
   of the credentials file override the same keys of this file.
 - Validation failures never include the file content in the message.
 
@@ -78,9 +78,9 @@ profile: bx2-2x8
   `vpc-scale-tokyo.yaml`.
 - Every key is optional; see [`docs/ibmc/`](../../docs/ibmc/README.md).
 
-## Available cloud configurations
+## Available provider configurations
 
-| File | Cloud | Tenant namespace or VPC |
+| File | Provider | Tenant namespace or VPC |
 | --- | --- | --- |
 | [`ibmc/ci-vpc-01.yaml`](ibmc/ci-vpc-01.yaml) | `ibmc` | `ci-vpc-01`, `au-syd` (general-purpose volumes) |
 | [`ibmc/vpc-block.yaml`](ibmc/vpc-block.yaml) | `ibmc` | `vpc-block`, `eu-de` |
@@ -97,14 +97,14 @@ profile: bx2-2x8
 | [`ocpvirt/rdu3_ceph_sys_test.yaml`](ocpvirt/rdu3_ceph_sys_test.yaml) | `ocpvirt` | `ceph-sys-test--runtime-int` (65Gi root disk) |
 | [`ocpvirt/rdu3_ceph_teuthology.yaml`](ocpvirt/rdu3_ceph_teuthology.yaml) | `ocpvirt` | `ceph-teuthology--runtime-int` (`ReadWriteMany`) |
 
-## Adding a cloud configuration
+## Adding a provider configuration
 
-- Copy the matching template from cephci into the directory of its cloud,
-  creating a new directory (and a row in the layout table) for a new cloud.
+- Copy the matching template from cephci into the directory of its provider,
+  creating a new directory (and a row in the layout table) for a new provider.
 - Keep the cephci file name.
-- Only the datasources used by the VM configurations in `conf/vm/<cloud>/` are
+- Only the datasources used by the OS configurations in `conf/os/<provider>/` are
   kept.
 - Never commit tokens, keys or passwords; they belong in the credentials file.
 - Add a row to the table above. `tests/test_conf_examples.py` validates every
-  file of `ocpvirt/` and `ibmc/` against the VM configurations and the provider
+  file of `ocpvirt/` and `ibmc/` against the OS configurations and the provider
   validation.

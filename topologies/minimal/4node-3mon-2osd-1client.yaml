@@ -2,8 +2,8 @@
 # Test cluster: 4 nodes (3 mon, 2 OSD nodes, 1 client).
 # Validate with:
 #   uv run python run.py \
-#     --cluster-conf conf/clusters/minimal/4node-3mon-2osd-1client.yaml \
-#     --cloud <ibmc|ocpvirt|onecloud>
+#     --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
+#     --provider <ibmc|ocpvirt|onecloud>
 #
 # Every node is created with the roles listed here; nodes with
 # `no-of-volumes` get that many extra data disks of `disk-size` GB.

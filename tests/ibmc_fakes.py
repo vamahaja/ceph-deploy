@@ -44,7 +44,7 @@ def make_waiter(interval: float = 5.0) -> Waiter:
 
 
 def make_cloud_cred(**overrides: Any) -> Dict[str, Any]:
-    """Return a valid ``--cloud-cred`` mapping (fake values)."""
+    """Return a valid ``--credentials`` mapping (fake values)."""
     section: Dict[str, Any] = {
         "access-key": PLACEHOLDER_IAM,
         "service-url": REGION_URL,
@@ -60,7 +60,7 @@ def make_cloud_cred(**overrides: Any) -> Dict[str, Any]:
 
 
 def make_platform(**overrides: Any) -> Dict[str, Any]:
-    """Return a valid platform mapping (``conf/clouds/ibmc/<name>.yaml`` content)."""
+    """Return a valid platform mapping (``conf/providers/ibmc/<name>.yaml`` content)."""
     data: Dict[str, Any] = {
         "vpc_name": VPC_NAME,
         "service_url": REGION_URL,

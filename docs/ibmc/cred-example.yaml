@@ -1,12 +1,12 @@
 ---
-# Placeholder credential file for --cloud ibmc.
-# Use with: --cloud-cred <your copy> [--custom-config ibmc_vpc=<name>]
+# Placeholder credential file for --provider ibmc.
+# Use with: --credentials <your copy> [--custom-config ibmc_vpc=<name>]
 # Never commit a filled-in copy. The values below are fake: they only satisfy
 # the format checks; replace every one of them (tests/test_conf_examples.py
 # loads this file through the provider validation).
 #
 # VPC, subnets, security group and SSH key name can come from
-# conf/clouds/ibmc/<name>.yaml; values of that file win over the same-named
+# conf/providers/ibmc/<name>.yaml; values of that file win over the same-named
 # values here.
 
 globals:

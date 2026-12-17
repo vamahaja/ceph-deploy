@@ -1,8 +1,8 @@
 # Documentation
 
 Guides for provisioning Ceph test clusters with `run.py`, one directory per
-cloud. The guides explain how to create the inputs of a run; the
-configurations themselves are in [`conf/`](../conf/).
+provider. The guides explain how to create the inputs of a run; the
+configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](../conf/).
 
 ## Layout
 
@@ -15,13 +15,13 @@ configurations themselves are in [`conf/`](../conf/).
 
 | Directory | Contents |
 | --- | --- |
-| [`conf/clusters/`](../conf/clusters/README.md) | Cluster definitions, passed with `--cluster-conf`. |
-| [`conf/vm/`](../conf/vm/README.md) | VM configurations, passed with `--vm-conf`. |
-| [`conf/clouds/`](../conf/clouds/README.md) | Cloud settings, e.g. the OCP Virt namespace configs. |
+| [`topologies/`](../topologies/README.md) | Cluster topology definitions, passed with `--topology`. |
+| [`conf/os/`](../conf/os/README.md) | OS configurations, passed with `--os-conf`. |
+| [`conf/providers/`](../conf/providers/README.md) | Provider settings, e.g. the OCP Virt namespace configs. |
 
 ## Adding a guide
 
-- Create a directory named after the cloud (as used by `--cloud`) with a
+- Create a directory named after the provider (as used by `--provider`) with a
   `README.md`, and add a row to the layout table.
 - Keep credential examples next to the guide, named `cred-example.yaml`, with
   placeholders only; never commit secrets, keys or real hostnames.

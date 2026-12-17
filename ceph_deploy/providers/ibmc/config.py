@@ -2,12 +2,12 @@
 
 Three inputs are merged into one :class:`IbmcConfig`:
 
-``globals.ibm-credentials`` of ``--cloud-cred``
+``globals.ibm-credentials`` of ``--credentials``
     ``access-key``, ``resource_group_id`` and ``dns_svc_id`` (required) plus
     ``service-url``, ``zone_name``, ``vpc_name``, ``zone_id_model_name`` (used
     when the platform file does not define them), ``private_key_path`` and the
     optional ``ssh_key_fingerprints`` / ``volume_profile``.
-``conf/clouds/ibmc/<ibmc_vpc>.yaml`` (optional)
+``conf/providers/ibmc/<ibmc_vpc>.yaml`` (optional)
     The platform of a VPC (see :class:`IbmcPlatform`): datacenters, subnets,
     security group, SSH key name, default profile. Selected with
     ``--custom-config ibmc_vpc=<name>``. Platform values win over the
@@ -33,7 +33,7 @@ from ceph_deploy.exceptions import ValidationError
 
 logger = logging.getLogger("ceph_deploy.providers.ibmc.config")
 
-DEFAULT_CONF_DIR = Path(__file__).resolve().parents[3] / "conf" / "clouds" / "ibmc"
+DEFAULT_CONF_DIR = Path(__file__).resolve().parents[3] / "conf" / "providers" / "ibmc"
 DEFAULT_DNS_SERVICE_URL = "https://api.dns-svcs.cloud.ibm.com/v1"
 
 CREDENTIALS_SECTION = "ibm-credentials"
@@ -227,7 +227,7 @@ class IbmcPlatform:
         catalog_raw = data.get("subnet_catalog") or {}
         if not isinstance(catalog_raw, Mapping):
             raise ValidationError(
-                "subnet_catalog must be a mapping in conf/clouds/ibmc."
+                "subnet_catalog must be a mapping in conf/providers/ibmc."
             )
         catalog: Dict[str, List[str]] = {}
         for zone, racks in catalog_raw.items():
@@ -276,7 +276,7 @@ class IbmcPlatform:
         path = (directory / f"{vpc}.yaml").resolve()
         if path.parent != directory or not path.is_file():
             raise ValidationError(
-                f"IBM Cloud VPC config conf/clouds/ibmc/{vpc}.yaml not found."
+                f"IBM Cloud VPC config conf/providers/ibmc/{vpc}.yaml not found."
             )
         content = load_yaml_mapping(path, "the ibmc platform config")
         if not content:
@@ -357,7 +357,7 @@ class IbmcConfig:
         """Merge the credentials, the platform file and the custom config.
 
         Args:
-            cloud_cred: Loaded ``--cloud-cred`` mapping.
+            cloud_cred: Loaded ``--credentials`` mapping.
             custom_config: Parsed ``--custom-config`` values.
             conf_dir: Directory of the platform files (tests).
             choice_fn: Picks the datacenter of the run (tests).

@@ -11,11 +11,12 @@ This repository contains Ceph cluster deployment scripts used for testing with
 ## Project structure
 
 `run.py` is the entry point; the code is in `ceph_deploy/` (providers in
-`ceph_deploy/providers/<cloud>/`) and the tests are in `tests/`. Test
-configurations are in `conf/` (`clusters/`, `vm/`, `clouds/`), and the guides
-with their placeholder-only credential examples are in `docs/<cloud>/`. When a
-file under `conf/` or `docs/` changes, `tests/test_conf_examples.py` must still
-pass: it loads each file through the real validation code.
+`ceph_deploy/providers/<provider>/`) and the tests are in `tests/`. Cluster
+topologies are in `topologies/`, platform and OS configurations are in `conf/`
+(`os/`, `providers/`), and the guides with their placeholder-only credential
+examples are in `docs/<provider>/`. When a file under `topologies/`, `conf/` or
+`docs/` changes, `tests/test_conf_examples.py` must still pass: it loads each
+file through the real validation code.
 
 ## Guidelines
 
@@ -23,7 +24,7 @@ pass: it loads each file through the real validation code.
 - Follow the existing style and conventions of the files you edit.
 - Do not commit secrets, credentials, private keys, or `.env` files. Use
   environment variables or a secrets manager. The only exception is the public
-  SSH keys of the CI users in `conf/vm/`.
+  SSH keys of the CI users in `conf/os/`.
 - Use TLS 1.2+ for network communication and never disable certificate
   validation.
 - Use the latest stable, actively maintained versions of packages and container

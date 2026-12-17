@@ -99,10 +99,10 @@ class IbmcProvider(CloudProvider):
         """Create the provider.
 
         Args:
-            cloud_cred: Loaded ``--cloud-cred`` mapping.
+            cloud_cred: Loaded ``--credentials`` mapping.
             custom_config: Parsed ``--custom-config`` values.
             conf_dir: Directory of the ``<ibmc_vpc>.yaml`` platform files
-                (default: the repository ``conf/clouds/ibmc``).
+                (default: the repository ``conf/providers/ibmc``).
             api: Pre-built :class:`IbmcApi` (tests); created from the resolved
                 credentials otherwise.
             waiter: Wait helper shared by the nodes (tests).

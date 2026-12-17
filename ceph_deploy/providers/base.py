@@ -160,7 +160,7 @@ class CloudProvider(ABC):
             cluster_conf: The ``ceph-cluster`` mapping from the cluster conf.
             vm_conf: The loaded VM configuration mapping.
             run_id: Unique run id (e.g. ``"20DBDH"``).
-            instances_name: Optional ``--instances-name`` prefix.
+            instances_name: Optional ``--env`` prefix.
             custom_config: Parsed ``--custom-config`` values.
 
         Returns:

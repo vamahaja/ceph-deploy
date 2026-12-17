@@ -9,6 +9,7 @@ from ceph_deploy.providers.factory import (
     get_provider,
     register_provider,
     registered_clouds,
+    registered_providers,
 )
 from ceph_deploy.providers.ibmc import IbmcProvider
 from ceph_deploy.providers.ocpvirt import OcpVirtProvider
@@ -16,17 +17,20 @@ from ceph_deploy.providers.ocpvirt import OcpVirtProvider
 
 class TestRegisteredClouds:
     def test_ibmc_registered(self):
+        assert "ibmc" in registered_providers()
         assert "ibmc" in registered_clouds()
 
     def test_ocpvirt_registered(self):
+        assert "ocpvirt" in registered_providers()
         assert "ocpvirt" in registered_clouds()
 
     def test_aws_not_registered(self):
+        assert "aws" not in registered_providers()
         assert "aws" not in registered_clouds()
 
     def test_sorted_order(self):
-        clouds = registered_clouds()
-        assert clouds == sorted(clouds)
+        providers = registered_providers()
+        assert providers == sorted(providers)
 
 
 class TestGetProvider:
@@ -63,8 +67,10 @@ class TestGetProvider:
 
     def test_cloud_cred_forwarded(self):
         cred = {"globals": {"ibm-credentials": {"access-key": "k"}}}
-        p = get_provider("ibmc", cloud_cred=cred)
+        p = get_provider("ibmc", credentials=cred)
         assert p.cloud_cred == cred
+        p2 = get_provider("ibmc", cloud_cred=cred)
+        assert p2.cloud_cred == cred
 
     def test_custom_config_forwarded(self):
         cfg = {"ibmc_spawn_interval": "2.0"}

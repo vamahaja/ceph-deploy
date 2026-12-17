@@ -4,7 +4,7 @@
 registers the provider with :mod:`ceph_deploy.providers.factory`.
 
 Modules:
-    config    credentials, platform file (``conf/clouds/ibmc``) and custom-config
+    config    credentials, platform file (``conf/providers/ibmc``) and custom-config
     api       SDK client wrapper: shared clients, rate-limit retry, wait helper
     lookup    cached name -> id resolution (VPC, subnet, image, key, ...)
     dns       A/PTR records of the nodes

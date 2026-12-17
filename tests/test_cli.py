@@ -51,26 +51,26 @@ def _isolate(tmp_path, monkeypatch):
 def files(tmp_path):
     paths = {
         "conf": tmp_path / "conf.yaml",
-        "vm_conf": tmp_path / "vm-conf.yaml",
+        "os_conf": tmp_path / "os-conf.yaml",
         "cred": tmp_path / "cred.yaml",
     }
     paths["conf"].write_text(yaml.safe_dump(CLUSTER_CONF))
-    paths["vm_conf"].write_text(yaml.safe_dump(VM_CONF))
+    paths["os_conf"].write_text(yaml.safe_dump(VM_CONF))
     paths["cred"].write_text("{}")
     return paths
 
 
 def _argv(tmp_path, files, *extra, namespace=True):
     argv = [
-        "--cluster-conf",
+        "--topology",
         str(files["conf"]),
-        "--cloud",
+        "--provider",
         "ocpvirt",
-        "--vm-conf",
-        str(files["vm_conf"]),
-        "--instances-name",
+        "--os-conf",
+        str(files["os_conf"]),
+        "--env",
         "my.vms",
-        "--cloud-cred",
+        "--credentials",
         str(files["cred"]),
         "--log-dir",
         str(tmp_path / "logs"),
@@ -91,7 +91,7 @@ class TestParser:
         args = cli.build_parser().parse_args(
             _argv(tmp_path, files, "-c", "a=1", "--log-level", "debug")
         )
-        assert args.cloud == "ocpvirt"
+        assert args.provider == "ocpvirt"
         assert args.custom_config == ["ocpvirt_namespace=ns-one", "a=1"]
         assert args.log_level == "debug"
         assert args.disable_console_log is True
@@ -106,11 +106,11 @@ class TestParser:
     @pytest.mark.parametrize(
         "option",
         [
-            "--cluster-conf",
-            "--cloud",
-            "--vm-conf",
-            "--instances-name",
-            "--cloud-cred",
+            "--topology",
+            "--provider",
+            "--os-conf",
+            "--env",
+            "--credentials",
         ],
     )
     def test_required_options(self, tmp_path, files, option, capsys):
@@ -122,9 +122,9 @@ class TestParser:
         assert exit_info.value.code == 2
         assert option in capsys.readouterr().err
 
-    @pytest.mark.parametrize("cloud", ["aws", "onecloud", "unknown"])
-    def test_unsupported_clouds_rejected(self, tmp_path, files, cloud):
-        argv = _replace(_argv(tmp_path, files), "--cloud", cloud)
+    @pytest.mark.parametrize("provider", ["aws", "onecloud", "unknown"])
+    def test_unsupported_clouds_rejected(self, tmp_path, files, provider):
+        argv = _replace(_argv(tmp_path, files), "--provider", provider)
         with pytest.raises(SystemExit) as exit_info:
             cli.build_parser().parse_args(argv)
         assert exit_info.value.code == 2
@@ -158,17 +158,17 @@ class TestValidateInputs:
     def test_valid_inputs(self, tmp_path, files):
         inputs = self.validate(tmp_path, files, "-c", "use_ipv6=true")
 
-        assert inputs.cloud == "ocpvirt"
-        assert inputs.instances_name == "my-vms"
-        assert inputs.cluster_conf == files["conf"]
-        assert inputs.vm_conf == files["vm_conf"]
-        assert inputs.cloud_cred == files["cred"]
+        assert inputs.provider == "ocpvirt"
+        assert inputs.env == "my-vms"
+        assert inputs.topology == files["conf"]
+        assert inputs.os_conf == files["os_conf"]
+        assert inputs.credentials == files["cred"]
         assert inputs.custom_config == {
             "ocpvirt_namespace": "ns-one",
             "use_ipv6": "true",
         }
 
-    @pytest.mark.parametrize("option", ["--cluster-conf", "--vm-conf", "--cloud-cred"])
+    @pytest.mark.parametrize("option", ["--topology", "--os-conf", "--credentials"])
     def test_missing_input_file(self, tmp_path, files, option):
         argv = _replace(_argv(tmp_path, files), option, str(tmp_path / "none.yaml"))
         with pytest.raises(ValidationError, match=option):
@@ -176,8 +176,8 @@ class TestValidateInputs:
 
     @pytest.mark.parametrize("name", ["", ".", "_x", "a b", "a/b", "x" * 64])
     def test_instances_name_rejected(self, tmp_path, files, name):
-        argv = _replace(_argv(tmp_path, files), "--instances-name", name)
-        with pytest.raises(ValidationError, match="--instances-name"):
+        argv = _replace(_argv(tmp_path, files), "--env", name)
+        with pytest.raises(ValidationError, match="--env"):
             cli.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_ocpvirt_requires_namespace(self, tmp_path, files):
@@ -285,10 +285,10 @@ class TestMain:
         assert cli.main(_argv(tmp_path, files)) == cli.EXIT_OK
 
         runner = FakeRunner.instances[0]
-        assert runner.inputs.cloud == "ocpvirt"
-        assert runner.prepared.conf["globals"][0]["ceph-cluster"]["name"] == "ceph"
-        assert runner.prepared.vm_conf == VM_CONF
-        assert runner.prepared.cloud_cred == {}
+        assert runner.inputs.provider == "ocpvirt"
+        assert runner.prepared.topology["globals"][0]["ceph-cluster"]["name"] == "ceph"
+        assert runner.prepared.os_conf == VM_CONF
+        assert runner.prepared.credentials == {}
         assert runner.run_dir == tmp_path / "logs"
         assert len(runner.run_id) == 6
         log_file = tmp_path / "logs" / log.LOG_FILE_NAME
@@ -346,19 +346,19 @@ class TestMain:
 
     def test_usage_error_returns_2_and_message_on_stderr(self, tmp_path, files, capsys):
         argv = _replace(
-            _argv(tmp_path, files), "--cluster-conf", str(tmp_path / "none.yaml")
+            _argv(tmp_path, files), "--topology", str(tmp_path / "none.yaml")
         )
         assert cli.main(argv) == cli.EXIT_USAGE
-        assert "--cluster-conf" in capsys.readouterr().err
+        assert "--topology" in capsys.readouterr().err
         assert not (tmp_path / "logs").exists()
 
     def test_argparse_error_returns_2(self, capsys):
-        assert cli.main(["--cloud", "aws"]) == cli.EXIT_USAGE
+        assert cli.main(["--provider", "aws"]) == cli.EXIT_USAGE
         assert "usage:" in capsys.readouterr().err
 
     def test_help_returns_0(self, capsys):
         assert cli.main(["--help"]) == cli.EXIT_OK
-        assert "--cluster-conf" in capsys.readouterr().out
+        assert "--topology" in capsys.readouterr().out
 
     def test_invalid_cluster_conf_returns_2_and_logs(self, tmp_path, files, capsys):
         files["conf"].write_text("globals: []\n")
@@ -368,10 +368,10 @@ class TestMain:
     def test_invalid_utf8_cluster_conf_is_a_usage_error(self, tmp_path, files, capsys):
         files["conf"].write_bytes(b"globals: \xff\xfe\n")
         assert cli.main(_argv(tmp_path, files)) == cli.EXIT_USAGE
-        assert "--cluster-conf" in capsys.readouterr().err
+        assert "--topology" in capsys.readouterr().err
 
     def test_invalid_vm_conf_is_a_usage_error(self, tmp_path, files, capsys):
-        files["vm_conf"].write_text("instance: {}\n")
+        files["os_conf"].write_text("instance: {}\n")
         assert cli.main(_argv(tmp_path, files)) == cli.EXIT_USAGE
         assert "create section" in capsys.readouterr().err
 
@@ -392,10 +392,10 @@ class TestMain:
         assert "log directory" in capsys.readouterr().err
 
     def test_shipped_vm_conf_is_accepted(self, tmp_path, files):
-        vm_conf = Path(__file__).resolve().parents[1] / "conf/vm/ocpvirt"
+        os_conf = Path(__file__).resolve().parents[1] / "conf/os/ocpvirt"
         argv = _replace(
             _argv(tmp_path, files),
-            "--vm-conf",
-            str(vm_conf / "rhel-9-latest.yaml"),
+            "--os-conf",
+            str(os_conf / "rhel-9-latest.yaml"),
         )
         assert cli.main(argv) == cli.EXIT_OK

@@ -1,16 +1,16 @@
-# Cluster definitions
+# Cluster topologies
 
-Cluster configurations used for testing, passed to `run.py` with
-`--cluster-conf`:
+Cluster topology configurations used for testing, passed to `run.py` with
+`--topology`:
 
 ```
-uv run python run.py --cluster-conf conf/clusters/<component>/<file>.yaml \
-  --cloud <ibmc|ocpvirt|onecloud>
+uv run python run.py --topology topologies/<component>/<file>.yaml \
+  --provider <ibmc|ocpvirt|onecloud>
 ```
 
 ## Layout
 
-Cluster definitions are grouped in one directory per component:
+Cluster topologies are grouped in one directory per component:
 
 | Directory | Contents |
 | --- | --- |
@@ -38,7 +38,7 @@ globals:
   unique id: `id` if set, otherwise `nodeN`.
 - `role` is a string or a list of strings.
 - `no-of-volumes` and `disk-size` add data disks to a node.
-- Images are not part of a cluster definition; they are configured separately.
+- Images are not part of a cluster definition; they are configured separately in OS configurations.
 
 ## Available clusters
 

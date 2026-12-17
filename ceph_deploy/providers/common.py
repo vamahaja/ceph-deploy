@@ -66,7 +66,7 @@ def generate_node_name(
 
     Args:
         cluster_name: Cluster name from the cluster conf (e.g. ``"ceph"``).
-        instances_name: Optional ``--instances-name`` prefix.
+        instances_name: Optional ``--env`` prefix.
         run_id: Unique run id (e.g. ``"20DBDH"``).
         node_key: Node key (e.g. ``"node1"``).
         role: ``RolesContainer`` or anything iterable with role strings.

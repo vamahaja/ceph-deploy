@@ -100,10 +100,10 @@ class OcpVirtProvider(CloudProvider):
         """Create the provider.
 
         Args:
-            cloud_cred: Loaded ``--cloud-cred`` mapping.
+            cloud_cred: Loaded ``--credentials`` mapping.
             custom_config: Parsed ``--custom-config`` values.
             conf_dir: Directory of the ``<ocpvirt_namespace>.yaml`` files
-                (default: the repository ``conf/clouds/ocpvirt``).
+                (default: the repository ``conf/providers/ocpvirt``).
             api: Pre-built :class:`KubeApi` (tests); created from the
                 resolved credentials otherwise.
             poller: Wait helper shared by the nodes (tests).

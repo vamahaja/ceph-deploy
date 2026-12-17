@@ -19,20 +19,20 @@ from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
 ROOT = Path(__file__).resolve().parents[1]
 CONF = ROOT / "conf"
 DOCS = ROOT / "docs"
-VM_CONF_DIR = CONF / "vm"
-CLUSTERS_DIR = CONF / "clusters"
-CLOUDS_DIR = CONF / "clouds"
-CLUSTER_CONF = CLUSTERS_DIR / "minimal" / "4node-3mon-2osd-1client.yaml"
+OS_CONF_DIR = CONF / "os"
+TOPOLOGIES_DIR = ROOT / "topologies"
+PROVIDERS_DIR = CONF / "providers"
+TOPOLOGY = TOPOLOGIES_DIR / "minimal" / "4node-3mon-2osd-1client.yaml"
 OCPVIRT_CRED = DOCS / "ocpvirt" / "cred-example.yaml"
 IBMC_CRED = DOCS / "ibmc" / "cred-example.yaml"
-OCPVIRT_NAMESPACE_DIR = CLOUDS_DIR / "ocpvirt"
+OCPVIRT_NAMESPACE_DIR = PROVIDERS_DIR / "ocpvirt"
 NAMESPACES = sorted(OCPVIRT_NAMESPACE_DIR.glob("*.yaml"))
-IBMC_VPC_DIR = CLOUDS_DIR / "ibmc"
+IBMC_VPC_DIR = PROVIDERS_DIR / "ibmc"
 VPCS = sorted(IBMC_VPC_DIR.glob("*.yaml"))
 # Credential examples under docs/: placeholders only. conf/ holds the real
 # test configurations, which are validated instead.
 EXAMPLE_FILES = sorted(DOCS.rglob("*.yaml"))
-VM_CONFS = {
+OS_CONFS = {
     "ibmc": ["rhel-9-latest.yaml", "rhel-10-latest.yaml"],
     "ocpvirt": ["rhel-9-latest.yaml", "rhel-10-latest.yaml"],
     "onecloud": [
@@ -40,7 +40,7 @@ VM_CONFS = {
         "rhel-10.2-server-x86_64-medium.yaml",
     ],
 }
-CASES = [(cloud, name) for cloud, names in VM_CONFS.items() for name in names]
+CASES = [(provider, name) for provider, names in OS_CONFS.items() for name in names]
 
 
 def load(path):
@@ -49,13 +49,13 @@ def load(path):
 
 @pytest.mark.parametrize(("cloud", "name"), CASES)
 def test_vm_conf_passes_validate_vm_conf(cloud, name):
-    config.validate_vm_conf(load(VM_CONF_DIR / cloud / name), cloud)
+    config.validate_vm_conf(load(OS_CONF_DIR / cloud / name), cloud)
 
 
-@pytest.mark.parametrize("cloud", sorted(VM_CONFS))
+@pytest.mark.parametrize("cloud", sorted(OS_CONFS))
 def test_every_vm_conf_file_is_listed(cloud):
-    files = sorted(p.name for p in (VM_CONF_DIR / cloud).glob("*.yaml"))
-    assert files == sorted(VM_CONFS[cloud])
+    files = sorted(p.name for p in (OS_CONF_DIR / cloud).glob("*.yaml"))
+    assert files == sorted(OS_CONFS[cloud])
 
 
 def rel(path):
@@ -63,7 +63,7 @@ def rel(path):
 
 
 def ceph_cluster():
-    return load(CLUSTER_CONF)["globals"][0]["ceph-cluster"]
+    return load(TOPOLOGY)["globals"][0]["ceph-cluster"]
 
 
 def test_example_files_are_found():
@@ -88,7 +88,7 @@ class TestOcpVirtNamespaces:
             load(OCPVIRT_CRED), path.stem, OCPVIRT_NAMESPACE_DIR
         )
         params = ocpvirt_sizing.validate_vm_conf(
-            load(VM_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"), ceph_cluster(), cfg
+            load(OS_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"), ceph_cluster(), cfg
         )
         # The short name is resolved through the namespace config.
         assert params.image_name.startswith("datasource://")
@@ -105,15 +105,15 @@ class TestOcpVirtNamespaces:
 
     def test_cli_accepts_the_namespace(self, path, tmp_path):
         argv = [
-            "--cluster-conf",
-            str(CLUSTER_CONF),
-            "--vm-conf",
-            str(VM_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"),
-            "--cloud",
+            "--topology",
+            str(TOPOLOGY),
+            "--os-conf",
+            str(OS_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"),
+            "--provider",
             "ocpvirt",
-            "--instances-name",
+            "--env",
             "example",
-            "--cloud-cred",
+            "--credentials",
             str(OCPVIRT_CRED),
             "-c",
             f"ocpvirt_namespace={path.stem}",
@@ -121,8 +121,8 @@ class TestOcpVirtNamespaces:
         inputs = cli.validate_inputs(cli.build_parser().parse_args(argv))
         prepared = cli.prepare_run(inputs, tmp_path)
         log.close_handlers()
-        assert len(prepared.conf["globals"]) == 1
-        assert prepared.vm_conf["instance"]["create"]
+        assert len(prepared.topology["globals"]) == 1
+        assert prepared.os_conf["instance"]["create"]
 
 
 @pytest.mark.parametrize("path", VPCS, ids=lambda path: path.stem)
@@ -143,7 +143,7 @@ class TestIbmcVpcs:
         )
         cluster = ceph_cluster()
         params = ibmc_plan.validate_vm_conf(
-            load(VM_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"), cluster, cfg
+            load(OS_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"), cluster, cfg
         )
         specs = ibmc_plan.build_specs(cluster, params, cfg, "ABC123", "example")
         assert len(specs) == 4
@@ -187,7 +187,7 @@ def test_ibmc_vm_conf_is_accepted():
     )
     cluster = ceph_cluster()
     params = ibmc_plan.validate_vm_conf(
-        load(VM_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"), cluster, cfg
+        load(OS_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"), cluster, cfg
     )
     specs = ibmc_plan.build_specs(cluster, params, cfg, "ABC123", "example")
     assert [spec.node_key for spec in specs] == [

@@ -8,7 +8,7 @@ import yaml
 from ceph_deploy.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.providers import ocpvirt as ocpvirt_pkg
 from ceph_deploy.providers.base import CloudProvider, SSHSettings, to_cluster_nodes
-from ceph_deploy.providers.factory import get_provider, registered_clouds
+from ceph_deploy.providers.factory import get_provider, registered_providers
 from ceph_deploy.providers.ocpvirt import OcpVirtNode, OcpVirtProvider
 from ceph_deploy.providers.ocpvirt import provider as provider_mod
 from ceph_deploy.providers.ocpvirt.volumes import PRECREATED_LABEL
@@ -98,7 +98,7 @@ def run(provider, conf=None, vm_conf=VM_CONF, custom=None):
 
 class TestRegistration:
     def test_registered(self):
-        assert "ocpvirt" in registered_clouds()
+        assert "ocpvirt" in registered_providers()
         assert OcpVirtProvider.name == "ocpvirt"
         assert issubclass(OcpVirtProvider, CloudProvider)
 

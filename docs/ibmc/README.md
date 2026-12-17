@@ -1,27 +1,27 @@
 # IBM Cloud VPC (ibmc)
 
-`run.py --cloud ibmc` creates the systems of a cluster configuration as
+`run.py --provider ibmc` creates the systems of a cluster topology as
 **IBM Cloud VPC virtual server instances**, registers their DNS A and PTR
 records in IBM Cloud DNS Services and writes a cephci cluster-conf. It is a port
 of the cephci `create_ibmc_ceph_nodes` flow.
 
 ## Configuration overview
 
-Four inputs are used: the cluster, the authentication, the VPC platform and the
+Four inputs are used: the cluster topology, the authentication, the VPC platform and the
 guest image with its cloud-init:
 
 | Input | Purpose |
 | --- | --- |
-| `--cluster-conf` | Nodes, roles, data disks, optional placement ([`conf/clusters/`](../../conf/clusters/README.md)) |
-| `--cloud-cred` | API key, resource group, DNS service and VPC defaults ([`cred-example.yaml`](cred-example.yaml)) |
-| `-c ibmc_vpc=<name>` | Optional VPC platform file ([`conf/clouds/ibmc/<name>.yaml`](../../conf/clouds/README.md)) |
-| `--vm-conf` | Image, profile, key, security group and cloud-init ([`conf/vm/ibmc/`](../../conf/vm/README.md)) |
+| `--topology` | Nodes, roles, data disks, optional placement ([`topologies/`](../../topologies/README.md)) |
+| `--credentials` | API key, resource group, DNS service and VPC defaults ([`cred-example.yaml`](cred-example.yaml)) |
+| `-c ibmc_vpc=<name>` | Optional VPC platform file ([`conf/providers/ibmc/<name>.yaml`](../../conf/providers/README.md)) |
+| `--os-conf` | Image, profile, key, security group and cloud-init ([`conf/os/ibmc/`](../../conf/os/README.md)) |
 
 The platform file is optional. Without it, every VPC value comes from the
-credentials file and the VM configuration. A platform value wins over the same
+credentials file and the OS configuration. A platform value wins over the same
 value of the credentials file.
 
-## Credentials (`--cloud-cred`)
+## Credentials (`--credentials`)
 
 Copy [`cred-example.yaml`](cred-example.yaml), fill in the secrets and keep your
 copy outside the repository.
@@ -55,11 +55,11 @@ globals:
 The API key is never logged or shown in error messages. Error messages name the
 missing key, never its value.
 
-## Platform file (`conf/clouds/ibmc/<name>.yaml`)
+## Platform file (`conf/providers/ibmc/<name>.yaml`)
 
 Describes one VPC; select it with `-c ibmc_vpc=<name>`; the name may contain
 letters, digits, `_` and `-`. The files of the test VPCs are in
-[`conf/clouds/ibmc/`](../../conf/clouds/README.md).
+[`conf/providers/ibmc/`](../../conf/providers/README.md).
 
 | Key | Required | Description |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ letters, digits, `_` and `-`. The files of the test VPCs are in
 `volume_profile` defaults to `sdp`, and to `general-purpose` on the VPC
 `ci-vpc-01`, which has no SDP.
 
-## VM configuration (`conf/vm/ibmc/*.yaml`)
+## OS configuration (`conf/os/ibmc/*.yaml`)
 
 ```yaml
 instance:
@@ -92,7 +92,7 @@ instance:
     ...
 ```
 
-- `image-name` is required, here or in the cluster conf. It is the name of a VPC
+- `image-name` is required, here or in the cluster topology. It is the name of a VPC
   image.
 - `private_key`, `group_access` (security group) and `profile` are required,
   here or in the platform file (`private_key`, `security_group`, `profile`).
@@ -100,18 +100,18 @@ instance:
   the datacenter.
 - `setup` is the cloud-init user data. A node `cloud-data` overrides it.
 
-The VM configuration values are fallbacks: the platform file wins.
+The OS configuration values are fallbacks: the platform file wins.
 
 ### Precedence
 
 | Value | Order (first one set wins) |
 | --- | --- |
-| Image | node `image-name` > cluster `image-name` > VM conf `image-name` |
-| Profile | `-c ibmc_profile` > node `flavor` > platform `profile` > VM conf `profile` |
-| Subnet, SSH key name, security group | platform file > VM conf (`network_name`, `private_key`, `group_access`) |
-| User data | node `cloud-data` > VM conf `setup` |
+| Image | node `image-name` > cluster `image-name` > OS conf `image-name` |
+| Profile | `-c ibmc_profile` > node `flavor` > platform `profile` > OS conf `profile` |
+| Subnet, SSH key name, security group | platform file > OS conf (`network_name`, `private_key`, `group_access`) |
+| User data | node `cloud-data` > OS conf `setup` |
 
-## Cluster conf keys used by ibmc
+## Cluster topology keys used by ibmc
 
 | Key | Description |
 | --- | --- |
@@ -125,15 +125,15 @@ The VM configuration values are fallbacks: the platform file wins.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `ibmc_vpc` | (none) | Basename of `conf/clouds/ibmc/<name>.yaml` |
+| `ibmc_vpc` | (none) | Basename of `conf/providers/ibmc/<name>.yaml` |
 | `ibmc_profile` | (none) | Instance profile of every node; wins over node `flavor` |
 | `ibmc_spawn_interval` | `1` | Seconds between the starts of two instance creations (0-3600) |
 | `ibmc_max_workers` | `50` | Instances created concurrently (1-256) |
 
 ## What a run does
 
-1. Validates the credentials, the platform file, the VM configuration and the
-   cluster conf. No API request is made and nothing is created on failure.
+1. Validates the credentials, the platform file, the OS configuration and the
+   cluster topology. No API request is made and nothing is created on failure.
 2. Resolves the VPC, subnets, security group, images, SSH key and the DNS zone
    once, so configuration errors show up before anything is created.
 3. Creates the instances concurrently, each with its boot and data volumes, and
@@ -189,12 +189,12 @@ VM configuration.
 
 ```bash
 uv run python run.py \
-  --cloud ibmc \
-  --cloud-cred /path/to/ibmc-cred.yaml \
+  --provider ibmc \
+  --credentials /path/to/ibmc-cred.yaml \
   -c ibmc_vpc=<name> \
-  --instances-name my-run \
-  --vm-conf conf/vm/ibmc/rhel-9-latest.yaml \
-  --cluster-conf conf/clusters/minimal/4node-3mon-2osd-1client.yaml \
+  --env my-run \
+  --os-conf conf/os/ibmc/rhel-9-latest.yaml \
+  --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
   --store-file /path/to/cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_ceph \
   --log-dir /path/to/logs

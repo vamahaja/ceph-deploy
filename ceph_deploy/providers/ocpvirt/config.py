@@ -1,10 +1,10 @@
-"""Credential, namespace-config and custom-config handling of the ocpvirt cloud.
+"""Credential, namespace-config and custom-config handling of the ocpvirt provider.
 
 Three inputs describe an OCP Virtualization run:
 
-* the credential file (``--cloud-cred``): ``globals.ocpvirt-credentials`` with
+* the credential file (``--credentials``): ``globals.ocpvirt-credentials`` with
   the API ``token`` and optional CA / SSH key settings (auth only);
-* the namespace config ``conf/clouds/ocpvirt/<ocpvirt_namespace>.yaml`` with the API
+* the namespace config ``conf/providers/ocpvirt/<ocpvirt_namespace>.yaml`` with the API
   server, namespace, storage class, network and datasource short names;
 * ``--custom-config`` keys (profile, cpu, memory, batch sizes, secure boot).
 
@@ -31,8 +31,10 @@ from ceph_deploy.exceptions import ValidationError
 
 logger = logging.getLogger("ceph_deploy.providers.ocpvirt.config")
 
-# conf/clouds/ocpvirt next to the package (same location as ceph_deploy.cli).
-DEFAULT_CONF_DIR = Path(__file__).resolve().parents[3] / "conf" / "clouds" / "ocpvirt"
+# conf/providers/ocpvirt next to the package (same location as ceph_deploy.cli).
+DEFAULT_CONF_DIR = (
+    Path(__file__).resolve().parents[3] / "conf" / "providers" / "ocpvirt"
+)
 
 DEFAULT_PROFILE = "o1.large"
 DEFAULT_ROOT_DISK_SIZE = "80Gi"
@@ -254,12 +256,14 @@ def resolve_image_name(
         return validate_datasource_url(image, "image-name")
 
     if datasources is not None and not isinstance(datasources, Mapping):
-        raise ValidationError("datasources must be a mapping in conf/clouds/ocpvirt.")
+        raise ValidationError(
+            "datasources must be a mapping in conf/providers/ocpvirt."
+        )
     full_url = (datasources or {}).get(rest)
     if not full_url:
         raise ValidationError(
             "image-name needs a full datasource://<namespace>/<name> URL or a "
-            "matching entry under datasources in conf/clouds/ocpvirt/<name>.yaml."
+            "matching entry under datasources in conf/providers/ocpvirt/<name>.yaml."
         )
     return validate_datasource_url(full_url, f"datasources.{rest}")
 
@@ -363,22 +367,22 @@ class OcpVirtConfig:
         """
         if not merged.get("namespace"):
             raise ValidationError(
-                "namespace is required in conf/clouds/ocpvirt/<name>.yaml."
+                "namespace is required in conf/providers/ocpvirt/<name>.yaml."
             )
         if not merged.get("server"):
             raise ValidationError(
-                "server is required in conf/clouds/ocpvirt/<name>.yaml."
+                "server is required in conf/providers/ocpvirt/<name>.yaml."
             )
         if not merged.get("storage_class"):
             raise ValidationError(
-                "storage_class is required in conf/clouds/ocpvirt/<name>.yaml."
+                "storage_class is required in conf/providers/ocpvirt/<name>.yaml."
             )
 
         server = str(merged["server"]).strip().rstrip("/")
         parts = urlsplit(server)
         if parts.scheme != "https" or not parts.hostname or parts.username:
             raise ValidationError(
-                "server in conf/clouds/ocpvirt/<name>.yaml must be an https:// URL."
+                "server in conf/providers/ocpvirt/<name>.yaml must be an https:// URL."
             )
 
         token = str(merged.get("token") or "")
@@ -390,7 +394,7 @@ class OcpVirtConfig:
         datasources = merged.get("datasources") or {}
         if not isinstance(datasources, dict):
             raise ValidationError(
-                "datasources must be a mapping in conf/clouds/ocpvirt."
+                "datasources must be a mapping in conf/providers/ocpvirt."
             )
         for key, url in datasources.items():
             validate_datasource_url(url, f"datasources.{key}")
@@ -399,7 +403,7 @@ class OcpVirtConfig:
             merged.get("root_disk_size") or DEFAULT_ROOT_DISK_SIZE
         ).strip()
         if not _QUANTITY_RE.match(root_disk_size):
-            raise ValidationError("Invalid root_disk_size in conf/clouds/ocpvirt.")
+            raise ValidationError("Invalid root_disk_size in conf/providers/ocpvirt.")
 
         ca_cert_data = ""
         if merged.get("certificate_authority_data"):
@@ -469,7 +473,7 @@ class OcpVirtConfig:
     def _load_namespace_config(
         namespace_name: Optional[str], conf_dir: Optional[Path]
     ) -> Dict[str, Any]:
-        """Load ``conf/clouds/ocpvirt/<name>.yaml`` (the name is validated first)."""
+        """Load ``conf/providers/ocpvirt/<name>.yaml`` (the name is validated first)."""
         if not namespace_name:
             raise ValidationError(
                 "ocpvirt_namespace is required "
@@ -484,8 +488,8 @@ class OcpVirtConfig:
         path = (directory / f"{namespace_name}.yaml").resolve()
         if path.parent != directory or not path.is_file():
             raise ValidationError(
-                f"OCP Virt namespace config conf/clouds/ocpvirt/{namespace_name}.yaml "
-                "not found."
+                "OCP Virt namespace config "
+                f"conf/providers/ocpvirt/{namespace_name}.yaml not found."
             )
         content = load_yaml_mapping(path, "the ocpvirt namespace config")
         if not content:

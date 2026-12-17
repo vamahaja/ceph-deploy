@@ -258,8 +258,7 @@ class IbmcNode(VMNode):
     ) -> None:
         if self.api.find_instance(name) is not None:
             raise ValidationError(
-                f"An instance named {name} already exists; "
-                "use a unique --instances-name."
+                f"An instance named {name} already exists; use a unique --env."
             )
 
         subnet = self.resolver.subnet(subnet_name)

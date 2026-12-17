@@ -1,12 +1,12 @@
 ---
-# OCP Virtualization namespace template for RDU3 ceph-jenkins tenant.
-# Use with: --custom-config ocpvirt_namespace=rdu3_ceph_jenkins
+# OCP Virtualization namespace template for RDU3 ceph-perf tenant.
+# Use with: --custom-config ocpvirt_namespace=rdu3_ceph_perf
 #
-# Auth (token, CA) stays in --cloud-cred.
-# Cloud-init stays in --vm-conf; compute sizing uses ocpvirt_profile (cluster instance type).
+# Auth (token, CA) stays in --credentials.
+# Cloud-init stays in --os-conf; compute sizing uses ocpvirt_profile (cluster instance type).
 
 server: https://10.5.229.33:6443
-namespace: ceph-jenkins--runtime-int
+namespace: ceph-perf--runtime-int
 storage_class: rh-restricted-nfs
 network: ceph-public
 subnet: 192.168.0.0/20

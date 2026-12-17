@@ -1,4 +1,4 @@
-"""The cluster files under conf/clusters pass the validation of every cloud."""
+"""The cluster files under topologies pass the validation of every provider."""
 
 from pathlib import Path
 
@@ -7,10 +7,11 @@ import yaml
 
 from ceph_deploy import cli, config, logger
 
-ROOT = Path(__file__).resolve().parents[1] / "conf" / "clusters"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ROOT = REPO_ROOT / "topologies"
 CLUSTERS = sorted(ROOT.rglob("*.yaml"))
-VM_CONF_DIR = ROOT.parent / "vm"
-VM_CONF_FILES = {
+OS_CONF_DIR = REPO_ROOT / "conf" / "os"
+OS_CONF_FILES = {
     "ibmc": "rhel-9-latest.yaml",
     "ocpvirt": "rhel-9-latest.yaml",
     "onecloud": "rhel-9.8-server-x86_64-medium.yaml",
@@ -53,16 +54,16 @@ def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
         "ibmc_vpc=vpc-cephci" if cloud == "ibmc" else "ocpvirt_namespace=rdu3_ceph_ci"
     )
     argv = [
-        "--cluster-conf",
+        "--topology",
         str(path),
-        "--cloud",
+        "--provider",
         cloud,
-        "--vm-conf",
-        str(VM_CONF_DIR / cloud / VM_CONF_FILES[cloud]),
-        "--instances-name",
+        "--os-conf",
+        str(OS_CONF_DIR / cloud / OS_CONF_FILES[cloud]),
+        "--env",
         "example",
-        "--cloud-cred",
-        str(ROOT.parents[1] / "docs" / cloud / "cred-example.yaml"),
+        "--credentials",
+        str(REPO_ROOT / "docs" / cloud / "cred-example.yaml"),
         "-c",
         custom_arg,
         "--log-dir",

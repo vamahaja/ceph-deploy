@@ -56,20 +56,25 @@ def register_provider(cls: Type[CloudProvider]) -> Type[CloudProvider]:
 
 
 def get_provider(
-    cloud: str,
-    cloud_cred: Optional[Dict[str, Any]] = None,
+    provider: Optional[str] = None,
+    credentials: Optional[Dict[str, Any]] = None,
     custom_config: Optional[Dict[str, str]] = None,
+    *,
+    cloud: Optional[str] = None,
+    cloud_cred: Optional[Dict[str, Any]] = None,
     **kwargs: Any,
 ) -> CloudProvider:
-    """Return an instantiated provider for *cloud*.
+    """Return an instantiated provider for *provider* (or *cloud*).
 
     Args:
-        cloud: Cloud name (e.g. ``"ibmc"``, ``"ocpvirt"``).
+        provider: Provider name (e.g. ``"ibmc"``, ``"ocpvirt"``).
             ``"aws"`` is not supported; it will raise
             :class:`~ceph_deploy.exceptions.UnsupportedCloudError` with a
             clear message.
-        cloud_cred: Loaded cloud-credential mapping (from ``--cloud-cred``).
+        credentials: Loaded credentials mapping (from ``--credentials``).
         custom_config: Parsed ``--custom-config`` values.
+        cloud: Alias for *provider*.
+        cloud_cred: Alias for *credentials*.
         **kwargs: Additional keyword arguments forwarded to the provider
             constructor.
 
@@ -77,32 +82,37 @@ def get_provider(
         An instantiated :class:`~ceph_deploy.providers.base.CloudProvider`.
 
     Raises:
-        :class:`~ceph_deploy.exceptions.UnsupportedCloudError`: If *cloud* is
-            not registered.  The message lists the supported cloud names.
+        :class:`~ceph_deploy.exceptions.UnsupportedCloudError`: If the provider is
+            not registered. The message lists the supported provider names.
     """
-    cls = _REGISTRY.get(cloud)
+    target = provider or cloud or ""
+    creds = credentials if credentials is not None else cloud_cred
+    cls = _REGISTRY.get(target)
     if cls is None:
         supported = sorted(_REGISTRY)
-        if cloud in _UNSUPPORTED_BUT_KNOWN:
+        if target in _UNSUPPORTED_BUT_KNOWN:
             detail = (
-                f"'{cloud}' was explicitly dropped from this tool. "
+                f"'{target}' was explicitly dropped from this tool. "
                 "Use cephci directly for AWS."
             )
         else:
-            detail = f"'{cloud}' is not a registered provider."
+            detail = f"'{target}' is not a registered provider."
         raise UnsupportedCloudError(
-            f"{detail} Supported clouds: {', '.join(supported)}."
+            f"{detail} Supported providers: {', '.join(supported)}."
         )
     return cls(
-        cloud_cred=cloud_cred or {},
+        cloud_cred=creds or {},
         custom_config=custom_config or {},
         **kwargs,
     )
 
 
-def registered_clouds() -> list:
-    """Return a sorted list of registered cloud names."""
+def registered_providers() -> list:
+    """Return a sorted list of registered provider names."""
     return sorted(_REGISTRY)
+
+
+registered_clouds = registered_providers
 
 
 # Import the provider modules here so they can call register_provider.

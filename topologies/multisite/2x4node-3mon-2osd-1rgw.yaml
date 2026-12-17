@@ -3,8 +3,8 @@
 # (3 mon, 2 OSD nodes, 1 rgw).
 # Validate with:
 #   uv run python run.py \
-#     --cluster-conf conf/clusters/multisite/2x4node-3mon-2osd-1rgw.yaml \
-#     --cloud <ibmc|ocpvirt|onecloud>
+#     --topology topologies/multisite/2x4node-3mon-2osd-1rgw.yaml \
+#     --provider <ibmc|ocpvirt|onecloud>
 #
 # Each entry of `globals` is one site and needs a unique `name`. Node ids
 # are unique within a site.

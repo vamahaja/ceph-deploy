@@ -2,8 +2,8 @@
 # OCP Virtualization namespace template for RDU3 ceph-ci tenant.
 # Use with: --custom-config ocpvirt_namespace=rdu3_ceph_ci
 #
-# Auth (token, CA) stays in --cloud-cred.
-# Cloud-init stays in --vm-conf; compute sizing uses ocpvirt_profile (cluster instance type).
+# Auth (token, CA) stays in --credentials.
+# Cloud-init stays in --os-conf; compute sizing uses ocpvirt_profile (cluster instance type).
 
 server: https://10.5.229.33:6443
 namespace: ceph-ci--runtime-int
