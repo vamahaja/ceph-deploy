@@ -26,21 +26,42 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 from ceph_deploy.core.config import load_yaml_mapping
 from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.core.models import RolesContainer
-from ceph_deploy.providers.base import CloudProvider, SSHSettings
+from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
 from ceph_deploy.providers.common import generate_node_name, retry, run_in_batches
 from ceph_deploy.providers.factory import register_provider
-from ceph_deploy.providers.ocpvirt.api import KubeApi, Poller
+from ceph_deploy.providers.ocpvirt.api import (
+    POLL_INTERVAL,
+    POLL_TIMEOUT,
+    KubeApi,
+    KubeApiError,
+    Poller,
+)
 from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig, OcpVirtCustomConfig
-from ceph_deploy.providers.ocpvirt.node import OcpVirtNode
+from ceph_deploy.providers.ocpvirt.node import (
+    KUBEVIRT_GROUP,
+    KUBEVIRT_VERSION,
+    VM_PLURAL,
+    OcpVirtNode,
+)
 from ceph_deploy.providers.ocpvirt.quota import QuotaChecker
-from ceph_deploy.providers.ocpvirt.resources import non_root_datavolume_names
+from ceph_deploy.providers.ocpvirt.resources import (
+    CDI_GROUP,
+    CDI_VERSION,
+    cloudinit_secret_name,
+    datavolume_names_from_vm,
+    non_root_datavolume_names,
+    sanitize_k8s_name,
+)
 from ceph_deploy.providers.ocpvirt.sizing import (
     VmSizing,
     apply_vm_profile,
     node_entries,
     validate_vm_conf,
 )
-from ceph_deploy.providers.ocpvirt.volumes import DataVolumeManager
+from ceph_deploy.providers.ocpvirt.volumes import (
+    DATAVOLUME_PLURAL,
+    DataVolumeManager,
+)
 
 logger = logging.getLogger("ceph_deploy.providers.ocpvirt.provider")
 
@@ -253,6 +274,137 @@ class OcpVirtProvider(CloudProvider):
 
         logger.info("Done creating OCP Virt nodes")
         return {job.node_key: created[job.node_key] for job in jobs}
+
+    def destroy_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        dry_run: bool = False,
+    ) -> DestroyResult:
+        """Destroy or preview destruction of all resources for one cluster."""
+        ceph_cluster = self._cluster_section(cluster_conf)
+        overrides = self.custom_config if custom_config is None else custom_config
+        custom = OcpVirtCustomConfig.from_mapping(overrides)
+        config = self._resolve_config(custom)
+        api = self._api or KubeApi.from_config(config)
+        poller = self._poller or Poller(POLL_INTERVAL)
+        cluster_name = sanitize_k8s_name(ceph_cluster.get("name") or "ceph")
+        if instances_name:
+            env_name = sanitize_k8s_name(instances_name)
+            prefix = f"{cluster_name}-{env_name}-"
+        else:
+            prefix = f"{cluster_name}-"
+
+        # Discover matching VirtualMachines
+        vm_items = api.list_objects(
+            KUBEVIRT_GROUP, KUBEVIRT_VERSION, VM_PLURAL, namespace=config.namespace
+        )
+        matching_vms = [
+            vm
+            for vm in vm_items
+            if (vm.get("metadata", {}).get("name") or "").startswith(prefix)
+        ]
+        vm_names = [vm["metadata"]["name"] for vm in matching_vms]
+
+        # Discover associated DataVolumes from VMs and namespace
+        vol_names_set = set()
+        secret_names_set = set()
+        for vm in matching_vms:
+            vm_name = vm["metadata"]["name"]
+            for dv_name in datavolume_names_from_vm(vm):
+                vol_names_set.add(dv_name)
+            secret_names_set.add(cloudinit_secret_name(vm_name))
+
+        # Also discover any orphaned DataVolumes matching prefix
+        dv_items = api.list_objects(
+            CDI_GROUP, CDI_VERSION, DATAVOLUME_PLURAL, namespace=config.namespace
+        )
+        for dv in dv_items:
+            dv_name = dv.get("metadata", {}).get("name") or ""
+            if dv_name.startswith(prefix):
+                vol_names_set.add(dv_name)
+
+        sorted_vms = sorted(vm_names)
+        sorted_vols = sorted(vol_names_set)
+        sorted_secrets = sorted(secret_names_set)
+
+        if dry_run:
+            logger.info(
+                "Dry run: found %d VM(s), %d volume(s), %d secret(s) in %s",
+                len(sorted_vms),
+                len(sorted_vols),
+                len(sorted_secrets),
+                config.namespace,
+            )
+            return DestroyResult(
+                vms=sorted_vms, volumes=sorted_vols, secrets=sorted_secrets
+            )
+
+        logger.info(
+            "Destroying %d VM(s), %d volume(s), %d secret(s) in %s",
+            len(sorted_vms),
+            len(sorted_vols),
+            len(sorted_secrets),
+            config.namespace,
+        )
+
+        def delete_vm(name: str) -> None:
+            try:
+                api.delete_object(
+                    KUBEVIRT_GROUP,
+                    KUBEVIRT_VERSION,
+                    VM_PLURAL,
+                    config.namespace,
+                    name,
+                )
+            except KubeApiError as exc:
+                if exc.status != 404:
+                    raise NodeError(f"Failed to delete {name}.") from exc
+
+        if sorted_vms:
+            run_in_batches(sorted_vms, custom.vm_batch_size, delete_vm)
+
+            for name in sorted_vms:
+
+                def check(_attempt: int) -> bool:
+                    return (
+                        api.get_object(
+                            KUBEVIRT_GROUP,
+                            KUBEVIRT_VERSION,
+                            VM_PLURAL,
+                            name,
+                            namespace=config.namespace,
+                        )
+                        is None
+                    )
+
+                poller.wait(check, POLL_TIMEOUT)
+
+        for dv_name in sorted_vols:
+            try:
+                api.delete_object(
+                    CDI_GROUP,
+                    CDI_VERSION,
+                    DATAVOLUME_PLURAL,
+                    config.namespace,
+                    dv_name,
+                )
+            except KubeApiError as exc:
+                if exc.status != 404:
+                    logger.warning("Deleting DataVolume %s failed (%s)", dv_name, exc)
+
+        for secret_name in sorted_secrets:
+            try:
+                api.delete_secret(secret_name, config.namespace)
+            except KubeApiError as exc:
+                if exc.status != 404:
+                    logger.warning("Deleting secret %s failed (%s)", secret_name, exc)
+
+        logger.info("Done destroying OCP Virt nodes")
+        return DestroyResult(
+            vms=sorted_vms, volumes=sorted_vols, secrets=sorted_secrets
+        )
 
     @staticmethod
     def _cluster_section(cluster_conf: Mapping[str, Any]) -> Mapping[str, Any]:

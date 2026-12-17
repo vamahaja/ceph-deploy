@@ -33,6 +33,9 @@ class _ConcreteProvider(CloudProvider):
     ):
         return {}
 
+    def destroy_nodes(self, cluster_conf, instances_name, custom_config, dry_run=False):
+        return {}
+
     def ssh_settings(self, vm_node):
         return SSHSettings(username="cephuser", private_key_path="/key")
 
@@ -131,6 +134,9 @@ class TestCloudProviderABC:
             def create_nodes(self, cc, inv, run_id, inst, cc2):
                 return {}
 
+            def destroy_nodes(self, cc, inst, cc2, dry_run=False):
+                return {}
+
             def ssh_settings(self, vm):
                 return SSHSettings(username="u")
 
@@ -166,6 +172,9 @@ class TestCloudProviderABC:
                 pass
 
             def create_nodes(self, cc, inv, run_id, inst, cc2):
+                return {}
+
+            def destroy_nodes(self, cc, inst, cc2, dry_run=False):
                 return {}
 
             def ssh_settings(self, vm):

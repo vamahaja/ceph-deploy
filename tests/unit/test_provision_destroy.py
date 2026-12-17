@@ -1,0 +1,144 @@
+"""Tests for ceph_deploy.cli and ceph_deploy.cli.provision.destroy."""
+
+import pytest
+import yaml
+
+from ceph_deploy import cli
+from ceph_deploy.cli import exit_codes
+from ceph_deploy.cli.provision import destroy
+from ceph_deploy.core import logger as log
+from ceph_deploy.core.exceptions import ValidationError
+
+CLUSTER_CONF = {
+    "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
+}
+
+
+class FakeDestroyRunner:
+    """Replaces ClusterDestroyer in cli.main()."""
+
+    result = 0
+    error = None
+    instances = []
+
+    def __init__(self, inputs, prepared, run_dir, logger, run_id=None, dry_run=False):
+        self.inputs = inputs
+        self.prepared = prepared
+        self.run_dir = run_dir
+        self.logger = logger
+        self.run_id = run_id
+        self.dry_run = dry_run
+        FakeDestroyRunner.instances.append(self)
+
+    def run(self):
+        if FakeDestroyRunner.error:
+            raise FakeDestroyRunner.error
+        return FakeDestroyRunner.result
+
+
+@pytest.fixture(autouse=True)
+def _isolate(tmp_path, monkeypatch):
+    """Use a temporary namespace directory and a fake destroyer."""
+    ns_dir = tmp_path / "ocpvirt"
+    ns_dir.mkdir()
+    (ns_dir / "ns-one.yaml").write_text("{}")
+    monkeypatch.setattr(destroy, "OCPVIRT_CONF_DIR", ns_dir)
+    FakeDestroyRunner.result = 0
+    FakeDestroyRunner.error = None
+    FakeDestroyRunner.instances = []
+    monkeypatch.setattr(destroy, "ClusterDestroyer", FakeDestroyRunner)
+    yield
+    log.close_handlers()
+
+
+@pytest.fixture
+def files(tmp_path):
+    paths = {
+        "conf": tmp_path / "conf.yaml",
+        "cred": tmp_path / "cred.yaml",
+    }
+    paths["conf"].write_text(yaml.safe_dump(CLUSTER_CONF))
+    paths["cred"].write_text("{}")
+    return paths
+
+
+def _argv(tmp_path, files, *extra, namespace=True):
+    argv = [
+        "provision",
+        "destroy",
+        "--topology",
+        str(files["conf"]),
+        "--provider",
+        "ocpvirt",
+        "--env",
+        "my.vms",
+        "--credentials",
+        str(files["cred"]),
+        "--log-dir",
+        str(tmp_path / "logs"),
+        "--disable-console-log",
+    ]
+    if namespace:
+        argv += ["-c", "ocpvirt_namespace=ns-one"]
+    return argv + list(extra)
+
+
+class TestParser:
+    def test_accepts_full_contract(self, tmp_path, files):
+        args = cli.build_parser().parse_args(
+            _argv(tmp_path, files, "-c", "a=1", "--dry-run", "--log-level", "debug")
+        )
+        assert args.provider == "ocpvirt"
+        assert args.custom_config == ["ocpvirt_namespace=ns-one", "a=1"]
+        assert args.dry_run is True
+        assert args.log_level == "debug"
+
+
+class TestValidation:
+    def test_missing_required_args(self):
+        with pytest.raises(SystemExit) as exc:
+            cli.build_parser().parse_args(["provision", "destroy"])
+        assert exc.value.code == exit_codes.EXIT_USAGE
+
+    def test_missing_topology_file(self, tmp_path, files):
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        args.topology = tmp_path / "nonexistent.yaml"
+        with pytest.raises(ValidationError) as exc:
+            destroy.validate_inputs(args)
+        assert "--topology" in str(exc.value)
+
+    def test_invalid_env_name(self, tmp_path, files):
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
+        args.env = "!invalid!"
+        with pytest.raises(ValidationError) as exc:
+            destroy.validate_inputs(args)
+        assert "--env" in str(exc.value)
+
+    def test_ocpvirt_requires_namespace(self, tmp_path, files):
+        args = cli.build_parser().parse_args(_argv(tmp_path, files, namespace=False))
+        with pytest.raises(ValidationError) as exc:
+            destroy.validate_inputs(args)
+        assert "ocpvirt_namespace" in str(exc.value)
+
+
+class TestRun:
+    def test_successful_run(self, tmp_path, files):
+        code = cli.main(_argv(tmp_path, files))
+        assert code == exit_codes.EXIT_OK
+        assert len(FakeDestroyRunner.instances) == 1
+        assert FakeDestroyRunner.instances[0].dry_run is False
+
+    def test_dry_run_flag_passed(self, tmp_path, files):
+        code = cli.main(_argv(tmp_path, files, "--dry-run"))
+        assert code == exit_codes.EXIT_OK
+        assert len(FakeDestroyRunner.instances) == 1
+        assert FakeDestroyRunner.instances[0].dry_run is True
+
+    def test_validation_error_returns_exit_usage(self, tmp_path, files):
+        code = cli.main(_argv(tmp_path, files, namespace=False))
+        assert code == exit_codes.EXIT_USAGE
+
+    def test_keyboard_interrupt_returns_exit_interrupted(self, tmp_path, files):
+        FakeDestroyRunner.error = KeyboardInterrupt()
+        code = cli.main(_argv(tmp_path, files))
+        assert code == exit_codes.EXIT_INTERRUPTED

@@ -103,6 +103,9 @@ class TestRegisterProvider:
             def create_nodes(self, cc, inv, run_id, inst, cc2):
                 return {}
 
+            def destroy_nodes(self, cc, inst, cc2, dry_run=False):
+                return {}
+
             def ssh_settings(self, vm):
                 return SSHSettings(username="u")
 

@@ -331,11 +331,27 @@ class IbmcApi:
         """Return one subnet."""
         return self._result("get subnet", self._vpc.get_subnet, subnet_id)
 
+    def list_instances(
+        self,
+        name: Optional[str] = None,
+        vpc_id: Optional[str] = None,
+        vpc_name: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Return instances, optionally filtered by name, vpc_id, or vpc_name."""
+        kwargs: Dict[str, Any] = {}
+        if name is not None:
+            kwargs["name"] = name
+        if vpc_id is not None:
+            kwargs["vpc_id"] = vpc_id
+        if vpc_name is not None:
+            kwargs["vpc_name"] = vpc_name
+        return self._list_all(
+            "list instances", self._vpc.list_instances, "instances", **kwargs
+        )
+
     def find_instance(self, name: str) -> Optional[Dict[str, Any]]:
         """Return the instance called ``name`` (exact match), else None."""
-        for item in self._list_all(
-            "list instances", self._vpc.list_instances, "instances", name=name
-        ):
+        for item in self.list_instances(name=name):
             if item.get("name") == name:
                 return item
         return None

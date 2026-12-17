@@ -2,7 +2,7 @@
 
 import argparse
 
-from ceph_deploy.cli.provision import up
+from ceph_deploy.cli.provision import destroy, up
 
 
 def register(tools: "argparse._SubParsersAction") -> None:
@@ -20,3 +20,11 @@ def register(tools: "argparse._SubParsersAction") -> None:
     )
     up.add_arguments(up_parser)
     up_parser.set_defaults(func=up.run)
+
+    destroy_parser = actions.add_parser(
+        "destroy",
+        help="Destroy the systems and cloud resources of a cluster topology.",
+        description="Destroy the systems and cloud resources of a cluster topology.",
+    )
+    destroy.add_arguments(destroy_parser)
+    destroy_parser.set_defaults(func=destroy.run)

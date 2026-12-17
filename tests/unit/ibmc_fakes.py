@@ -190,6 +190,26 @@ class FakeIbmcApi:
                 return dict(subnet)
         raise sdk_error(404)
 
+    def list_instances(self, name=None, vpc_id=None, vpc_name=None):
+        self._log("list_instances")
+        with self.lock:
+            items = list(self.instances.values())
+            if name is not None:
+                items = [inst for inst in items if inst.get("name") == name]
+            if vpc_id is not None:
+                items = [
+                    inst
+                    for inst in items
+                    if (inst.get("vpc") or {}).get("id") == vpc_id
+                ]
+            if vpc_name is not None:
+                items = [
+                    inst
+                    for inst in items
+                    if (inst.get("vpc") or {}).get("name") == vpc_name
+                ]
+            return [dict(inst) for inst in items]
+
     def find_instance(self, name):
         self._log("find_instance")
         with self.lock:
@@ -213,11 +233,13 @@ class FakeIbmcApi:
             for v in prototype["volume_attachments"]
         ]
         subnet_id = prototype["primary_network_interface"]["subnet"]["id"]
+        vpc_id = prototype.get("vpc", {}).get("id") or "vpc-1"
         return {
             "id": f"vsi-{number}",
             "name": prototype["name"],
             "status": self.instance_status,
             "zone": prototype["zone"],
+            "vpc": {"id": vpc_id, "name": VPC_NAME},
             "primary_network_interface": {
                 "id": f"nic-{number}",
                 "subnet": {"id": subnet_id},

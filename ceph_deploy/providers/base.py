@@ -17,7 +17,7 @@ objects from a dict of ``VMNode`` objects and the per-cloud ``SSHSettings``.
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from ceph_deploy.core.exceptions import NodeError
 from ceph_deploy.core.models import ClusterNode, RolesContainer
@@ -119,6 +119,28 @@ class SSHSettings:
     bootstrap_key_password: str = field(default="", repr=False)
 
 
+@dataclass
+class DestroyResult:
+    """Resources discovered or destroyed by :meth:`CloudProvider.destroy_nodes`.
+
+    Fields
+    ------
+    vms : List[str]
+        Names of VMs or virtual server instances.
+    volumes : List[str]
+        Names of data volumes or PVCs.
+    dns_records : List[str]
+        Names of DNS records removed.
+    secrets : List[str]
+        Names of secrets removed.
+    """
+
+    vms: List[str] = field(default_factory=list)
+    volumes: List[str] = field(default_factory=list)
+    dns_records: List[str] = field(default_factory=list)
+    secrets: List[str] = field(default_factory=list)
+
+
 class CloudProvider(ABC):
     """Abstract base class for all cloud providers.
 
@@ -165,6 +187,26 @@ class CloudProvider(ABC):
 
         Returns:
             Mapping of node-key (e.g. ``"node1"``) to a :class:`VMNode`.
+        """
+
+    @abstractmethod
+    def destroy_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        dry_run: bool = False,
+    ) -> DestroyResult:
+        """Destroy all VMs and resources for one cluster.
+
+        Args:
+            cluster_conf: The ``ceph-cluster`` mapping from the cluster topology.
+            instances_name: Optional ``--env`` prefix.
+            custom_config: Parsed ``--custom-config`` values.
+            dry_run: When True, discover and return resources without deleting.
+
+        Returns:
+            :class:`DestroyResult` of discovered or destroyed resources.
         """
 
     @abstractmethod

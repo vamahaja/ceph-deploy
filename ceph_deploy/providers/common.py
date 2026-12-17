@@ -45,6 +45,9 @@ def _sanitize_hostname_part(value: str) -> str:
     return re.sub(r"-{2,}", "-", part)
 
 
+sanitize_hostname_part = _sanitize_hostname_part
+
+
 def generate_node_name(
     cluster_name: str,
     instances_name: Optional[str],
@@ -251,5 +254,6 @@ def run_in_batches(
 __all__: Iterable[str] = [
     "run_in_batches",
     "generate_node_name",
+    "sanitize_hostname_part",
     "retry",
 ]
