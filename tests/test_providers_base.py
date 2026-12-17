@@ -2,7 +2,12 @@
 
 import pytest
 
-from ceph_deploy.providers.base import CloudProvider, VMNode
+from ceph_deploy.providers.base import (
+    DEFAULT_POST_CREATE_WAIT,
+    CloudProvider,
+    SSHSettings,
+    VMNode,
+)
 
 
 class _ConcreteProvider(CloudProvider):
@@ -36,6 +41,32 @@ class TestVMNode:
             assert attr in annotations, f"Missing annotation: {attr}"
 
 
+class TestSSHSettings:
+    def test_defaults(self):
+        s = SSHSettings(username="cephuser")
+        assert s.root_username == "root"
+        assert s.private_key_path == ""
+        assert s.private_key_password == ""
+        assert s.bootstrap_key_path == ""
+        assert s.bootstrap_key_password == ""
+
+    def test_all_fields(self):
+        s = SSHSettings(
+            username="cephuser",
+            root_username="admin",
+            private_key_path="/key",
+            private_key_password="secret",
+            bootstrap_key_path="/boot",
+            bootstrap_key_password="boot-secret",
+        )
+        assert s.username == "cephuser"
+        assert s.root_username == "admin"
+        assert s.private_key_path == "/key"
+        assert s.private_key_password == "secret"
+        assert s.bootstrap_key_path == "/boot"
+        assert s.bootstrap_key_password == "boot-secret"
+
+
 class TestCloudProviderABC:
     def test_cannot_instantiate_bare_abc(self):
         """CloudProvider itself cannot be instantiated (abstractmethods)."""
@@ -45,6 +76,10 @@ class TestCloudProviderABC:
     def test_concrete_subclass_instantiable(self):
         p = _ConcreteProvider()
         assert p is not None
+
+    def test_post_create_wait_default(self):
+        p = _ConcreteProvider()
+        assert p.post_create_wait_seconds == DEFAULT_POST_CREATE_WAIT
 
     def test_subclass_missing_name_still_works(self):
         """Subclass can omit name and still be instantiable (not checked here)."""

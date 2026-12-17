@@ -28,6 +28,7 @@ LAYOUT = {
 @pytest.fixture(autouse=True)
 def _provider(monkeypatch):
     reset_provider(layout=LAYOUT)
+    monkeypatch.setitem(factory._REGISTRY, "ibmc", FakeProvider)
     monkeypatch.setitem(factory._REGISTRY, "ocpvirt", FakeProvider)
     yield
     log.close_handlers()

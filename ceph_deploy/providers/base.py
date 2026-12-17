@@ -1,15 +1,22 @@
-"""CloudProvider abstract base class and the VMNode contract.
+"""CloudProvider abstract base class, VMNode contract and SSHSettings.
 
 :class:`VMNode` is the minimum contract any provider VM object must satisfy so
 the provisioner can report the systems without caring which cloud it is on.
 
 :class:`CloudProvider` is the ABC every cloud provider subclasses.
+
+:class:`SSHSettings` is a dataclass that providers return from
+:meth:`CloudProvider.ssh_settings`.
 """
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
 from ceph_deploy.models import RolesContainer
+
+# Default wait (seconds) between VM creation and first SSH attempt.
+DEFAULT_POST_CREATE_WAIT = 15
 
 
 class VMNode:
@@ -65,16 +72,48 @@ class VMNode:
         raise NotImplementedError
 
 
+@dataclass
+class SSHSettings:
+    """SSH credentials a provider returns for each VM.
+
+    Fields
+    ------
+    username : str
+        Non-root SSH user (e.g. ``cephuser``).
+    root_username : str
+        User with root rights (default ``root``).
+    private_key_path : str
+        Path to the private key used to log in.
+    private_key_password : str
+        Passphrase for the private key (empty string when unprotected).
+    bootstrap_key_path : str
+        Path to a one-time bootstrap key (OneCloud only; empty otherwise).
+    bootstrap_key_password : str
+        Passphrase for the bootstrap key (empty string when unused).
+    """
+
+    username: str
+    root_username: str = "root"
+    private_key_path: str = ""
+    private_key_password: str = field(default="", repr=False)
+    bootstrap_key_path: str = ""
+    bootstrap_key_password: str = field(default="", repr=False)
+
+
 class CloudProvider(ABC):
     """Abstract base class for all cloud providers.
 
     Class attributes
     ----------------
     name : str
-        Cloud name as used by ``--cloud`` (e.g. ``"ocpvirt"``).
+        Cloud name as used by ``--cloud`` (e.g. ``"ibmc"``, ``"ocpvirt"``).
+    post_create_wait_seconds : int
+        Seconds to wait after VM creation before attempting SSH.
+        Defaults to :data:`DEFAULT_POST_CREATE_WAIT` (15 s).
     """
 
     name: str
+    post_create_wait_seconds: int = DEFAULT_POST_CREATE_WAIT
 
     @abstractmethod
     def validate_credentials(self) -> None:

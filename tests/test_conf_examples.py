@@ -1,4 +1,4 @@
-"""The files under conf/ validate; the examples hold no real secrets."""
+"""The files under conf/ and docs/ validate; the examples hold no real secrets."""
 
 import re
 from pathlib import Path
@@ -9,6 +9,9 @@ import yaml
 
 from ceph_deploy import cli, config
 from ceph_deploy import logger as log
+from ceph_deploy.providers.factory import get_provider
+from ceph_deploy.providers.ibmc import plan as ibmc_plan
+from ceph_deploy.providers.ibmc.config import IbmcConfig, IbmcPlatform
 from ceph_deploy.providers.ocpvirt import sizing as ocpvirt_sizing
 from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
 from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
@@ -21,8 +24,11 @@ CLUSTERS_DIR = CONF / "clusters"
 CLOUDS_DIR = CONF / "clouds"
 CLUSTER_CONF = CLUSTERS_DIR / "minimal" / "4node-3mon-2osd-1client.yaml"
 OCPVIRT_CRED = DOCS / "ocpvirt" / "cred-example.yaml"
+IBMC_CRED = DOCS / "ibmc" / "cred-example.yaml"
 OCPVIRT_NAMESPACE_DIR = CLOUDS_DIR / "ocpvirt"
 NAMESPACES = sorted(OCPVIRT_NAMESPACE_DIR.glob("*.yaml"))
+IBMC_VPC_DIR = CLOUDS_DIR / "ibmc"
+VPCS = sorted(IBMC_VPC_DIR.glob("*.yaml"))
 # Credential examples under docs/: placeholders only. conf/ holds the real
 # test configurations, which are validated instead.
 EXAMPLE_FILES = sorted(DOCS.rglob("*.yaml"))
@@ -63,6 +69,7 @@ def ceph_cluster():
 def test_example_files_are_found():
     names = {rel(path) for path in EXAMPLE_FILES}
     assert "docs/ocpvirt/cred-example.yaml" in names
+    assert "docs/ibmc/cred-example.yaml" in names
 
 
 def namespace_id(path):
@@ -118,6 +125,82 @@ class TestOcpVirtNamespaces:
         assert prepared.vm_conf["instance"]["create"]
 
 
+@pytest.mark.parametrize("path", VPCS, ids=lambda path: path.stem)
+class TestIbmcVpcs:
+    def test_platform_is_valid(self, path):
+        platform = IbmcPlatform.load(path.stem, IBMC_VPC_DIR)
+        assert platform.vpc_name == path.stem
+        assert platform.datacenters
+        assert set(platform.networks) <= set(platform.datacenters)
+        assert platform.private_key and platform.security_group and platform.profile
+
+    def test_vm_conf_is_accepted(self, path):
+        cfg = IbmcConfig.from_sources(
+            load(IBMC_CRED),
+            {"ibmc_vpc": path.stem},
+            IBMC_VPC_DIR,
+            choice_fn=lambda zones: zones[0],
+        )
+        cluster = ceph_cluster()
+        params = ibmc_plan.validate_vm_conf(
+            load(VM_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"), cluster, cfg
+        )
+        specs = ibmc_plan.build_specs(cluster, params, cfg, "ABC123", "example")
+        assert len(specs) == 4
+        assert {spec.zone for spec in specs} == {cfg.zone}
+        assert all(spec.subnet_name for spec in specs)
+
+    def test_passes_validate_credentials(self, path):
+        get_provider(
+            "ibmc",
+            load(IBMC_CRED),
+            {"ibmc_vpc": path.stem},
+            conf_dir=IBMC_VPC_DIR,
+        ).validate_credentials()
+
+
+def test_ibmc_vpcs_are_found():
+    assert {p.stem for p in VPCS} == {
+        "ci-vpc-01",
+        "vpc-block",
+        "vpc-cephci",
+        "vpc-cephfs",
+        "vpc-dmfg",
+        "vpc-nfsg",
+        "vpc-rgw",
+        "vpc-scale-tokyo",
+    }
+
+
+def test_ibmc_credentials_work_without_a_platform_file():
+    get_provider(
+        "ibmc", load(IBMC_CRED), {}, conf_dir=IBMC_VPC_DIR
+    ).validate_credentials()
+
+
+def test_ibmc_vm_conf_is_accepted():
+    cfg = IbmcConfig.from_sources(
+        load(IBMC_CRED),
+        {"ibmc_vpc": "vpc-cephci"},
+        IBMC_VPC_DIR,
+        choice_fn=lambda zones: zones[0],
+    )
+    cluster = ceph_cluster()
+    params = ibmc_plan.validate_vm_conf(
+        load(VM_CONF_DIR / "ibmc" / "rhel-9-latest.yaml"), cluster, cfg
+    )
+    specs = ibmc_plan.build_specs(cluster, params, cfg, "ABC123", "example")
+    assert [spec.node_key for spec in specs] == [
+        "node1",
+        "node2",
+        "node3",
+        "node4",
+    ]
+    assert [spec.no_of_volumes for spec in specs] == [0, 3, 3, 0]
+    assert {spec.disk_size for spec in specs if spec.no_of_volumes} == {20}
+    assert all(spec.cloud_data.startswith("#cloud-config") for spec in specs)
+
+
 def test_namespaces_are_found():
     assert {p.stem for p in NAMESPACES} == {
         "rdu3_ceph_ci",
@@ -132,6 +215,7 @@ def test_namespaces_are_found():
 def test_credential_example_needs_real_values():
     # The values are fake on purpose: the file says so for its users.
     assert "replace" in OCPVIRT_CRED.read_text(encoding="utf-8").lower()
+    assert "replace" in IBMC_CRED.read_text(encoding="utf-8").lower()
 
 
 # Nothing in docs/ may look like a real secret or a real host.

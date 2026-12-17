@@ -6,9 +6,18 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 # Direct dependencies are pinned to the latest stable versions verified on
 # PyPI on 2026-12-16; transitive pins are recorded in uv.lock.
+#
+# ibm-cloud-sdk-core is held at 3.28.0: 3.28.1+ requires python-dateutil>=3
+# which conflicts with ibm-vpc 0.36.1 and ibm-cloud-networking-services 0.37.0
+# (both python-dateutil<3; checked again on 2026-12-15 with 3.28.2). Revisit
+# when both relax that bound.
 dependencies = [
     "PyYAML==6.0.5",
     "kubernetes==37.0.3",
+    "ibm-vpc==0.36.1",
+    "ibm-cloud-sdk-core==3.28.0",
+    "ibm-cloud-networking-services==0.37.0",
+    "requests==2.34.2",
 ]
 
 # Dev tools are pinned to the latest stable versions verified on PyPI on
