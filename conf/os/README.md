@@ -1,12 +1,12 @@
 # OS configurations
 
 OS configurations describing the instances to create on a provider, passed to
-`run.py` with `--os-conf`. They are the inventories used by
+`ceph-deploy provision up` with `--os-conf`. They are the inventories used by
 [cephci](https://github.com/red-hat-storage/cephci/) (`conf/inventory/`), so
 they hold the real images, ids and settings of the test clouds:
 
 ```
-uv run python run.py --topology topologies/<component>/<file>.yaml \
+uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
   --provider <ibmc|ocpvirt|onecloud> \
   --os-conf conf/os/<provider>/<file>.yaml
 ```

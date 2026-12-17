@@ -18,14 +18,14 @@ uv sync
 
 ## Usage
 
-`run.py` provisions the systems of the clusters in a cluster topology on
+`ceph-deploy provision up` provisions the systems of the clusters in a cluster topology on
 OCP Virt (`--provider ocpvirt`) or IBM Cloud VPC (`--provider ibmc`). For each
 cluster it creates the systems, connects to them over SSH and prints a summary
 with the IP addresses. Disk capture, `--store-file` and OneCloud are added in
 later changes.
 
 ```
-uv run python run.py \
+uv run ceph-deploy provision up \
     --topology <topology.yaml> \
     --os-conf <os-conf.yaml> \
     --provider <ocpvirt|ibmc> \
@@ -35,7 +35,7 @@ uv run python run.py \
     --ssh-private-key <path-to-private-key>
 ```
 
-See `uv run python run.py --help` for all options.
+See `uv run ceph-deploy provision up --help` for all options.
 
 - `--credentials`: credentials file, see
   [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml) or
@@ -97,7 +97,7 @@ uv run pytest tests
 uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
-uv run python run.py --help
+uv run ceph-deploy provision up --help
 uv lock --check
 ```
 

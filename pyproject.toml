@@ -21,6 +21,19 @@ dependencies = [
     "requests==2.34.2",
 ]
 
+[project.scripts]
+ceph-deploy = "ceph_deploy.cli:main"
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ceph_deploy"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"conf/providers" = "ceph_deploy/conf/providers"
+
 # Dev tools are pinned to the latest stable versions verified on PyPI on
 # 2026-12-15; transitive pins are recorded in uv.lock.
 [dependency-groups]
@@ -29,10 +42,6 @@ dev = [
     "ruff==0.17.7",
     "yamllint==1.38.0",
 ]
-
-[tool.uv]
-# Scripts run from the repository root; there is nothing to build or install.
-package = false
 
 [tool.ruff]
 target-version = "py312"

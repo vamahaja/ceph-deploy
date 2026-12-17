@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 
-from ceph_deploy.cli import provision
+from ceph_deploy import cli
+from ceph_deploy.cli.provision import up
 from ceph_deploy.core import config
 from ceph_deploy.core import logger as log
 from ceph_deploy.providers.factory import get_provider
@@ -106,6 +107,8 @@ class TestOcpVirtNamespaces:
 
     def test_cli_accepts_the_namespace(self, path, tmp_path):
         argv = [
+            "provision",
+            "up",
             "--topology",
             str(TOPOLOGY),
             "--os-conf",
@@ -119,7 +122,7 @@ class TestOcpVirtNamespaces:
             "-c",
             f"ocpvirt_namespace={path.stem}",
         ]
-        inputs = provision.validate_inputs(provision.build_parser().parse_args(argv))
+        inputs = up.validate_inputs(cli.build_parser().parse_args(argv))
         prepared = config.prepare_run(inputs, tmp_path)
         log.close_handlers()
         assert len(prepared.topology["globals"]) == 1

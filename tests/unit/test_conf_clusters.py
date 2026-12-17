@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ceph_deploy.cli import provision
+from ceph_deploy import cli
+from ceph_deploy.cli import exit_codes
+from ceph_deploy.cli.provision import up
 from ceph_deploy.core import config, logger
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -44,17 +46,19 @@ class _NoopProvisioner:
         pass
 
     def run(self):
-        return provision.EXIT_OK
+        return exit_codes.EXIT_OK
 
 
 @pytest.mark.parametrize("cloud", ["ibmc", "ocpvirt"])
 @pytest.mark.parametrize("path", CLUSTERS, ids=_id)
 def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
-    monkeypatch.setattr(provision, "Provisioner", _NoopProvisioner)
+    monkeypatch.setattr(up, "Provisioner", _NoopProvisioner)
     custom_arg = (
         "ibmc_vpc=vpc-cephci" if cloud == "ibmc" else "ocpvirt_namespace=rdu3_ceph_ci"
     )
     argv = [
+        "provision",
+        "up",
         "--topology",
         str(path),
         "--provider",
@@ -72,6 +76,6 @@ def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
         "--disable-console-log",
     ]
     try:
-        assert provision.main(argv) == provision.EXIT_OK
+        assert cli.main(argv) == exit_codes.EXIT_OK
     finally:
         logger.close_handlers()

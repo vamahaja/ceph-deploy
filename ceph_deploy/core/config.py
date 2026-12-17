@@ -58,6 +58,20 @@ class RunInputs:
         return self.credentials
 
 
+def provider_conf_dir(provider: str) -> Path:
+    """Return the directory of the ``<name>.yaml`` files of ``provider``.
+
+    In a source checkout this is ``conf/providers/<provider>`` in the repository
+    root; in an installed wheel it is the copy packaged as
+    ``ceph_deploy/conf/providers/<provider>``.
+    """
+    package_dir = Path(__file__).resolve().parents[1]
+    checkout = package_dir.parent / "conf" / "providers" / provider
+    if checkout.is_dir():
+        return checkout
+    return package_dir / "conf" / "providers" / provider
+
+
 def expand_path(value: Any) -> Path:
     """Return ``value`` as a Path with a leading ``~`` expanded.
 

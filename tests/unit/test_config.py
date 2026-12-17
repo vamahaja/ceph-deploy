@@ -15,6 +15,25 @@ def _conf(**cluster):
     return {"globals": [{"ceph-cluster": {"name": "ceph", **cluster}}]}
 
 
+class TestProviderConfDir:
+    @pytest.mark.parametrize("provider", ["ocpvirt", "ibmc"])
+    def test_checkout_uses_repository_conf(self, provider):
+        path = config.provider_conf_dir(provider)
+        assert path.parts[-3:] == ("conf", "providers", provider)
+        assert any(path.glob("*.yaml"))
+
+    def test_installed_package_uses_packaged_conf(self, tmp_path, monkeypatch):
+        """Without a repository ``conf/``, the copy inside the package is used."""
+        package = tmp_path / "site-packages" / "ceph_deploy"
+        module = package / "core" / "config.py"
+        module.parent.mkdir(parents=True)
+        module.touch()
+        monkeypatch.setattr(config, "__file__", str(module))
+        assert config.provider_conf_dir("ocpvirt") == (
+            package / "conf" / "providers" / "ocpvirt"
+        )
+
+
 class TestLoadYaml:
     def test_loads_mapping(self, tmp_path):
         path = tmp_path / "a.yaml"

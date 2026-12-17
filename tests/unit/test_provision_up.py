@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.cli.provision."""
+"""Tests for ceph_deploy.cli and ceph_deploy.cli.provision.up."""
 
 import stat
 from pathlib import Path
@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ceph_deploy.cli import provision
+from ceph_deploy import cli
+from ceph_deploy.cli import exit_codes
+from ceph_deploy.cli.provision import up
 from ceph_deploy.core import logger as log
 from ceph_deploy.core.exceptions import NodeError, ValidationError
 
@@ -17,7 +19,7 @@ VM_CONF = {"instance": {"create": {"image-name": "img"}}}
 
 
 class FakeRunner:
-    """Replaces Provisioner in provision.main()."""
+    """Replaces Provisioner in cli.main()."""
 
     result = 0
     error = None
@@ -40,9 +42,9 @@ def _isolate(tmp_path, monkeypatch):
     ns_dir = tmp_path / "ocpvirt"
     ns_dir.mkdir()
     (ns_dir / "ns-one.yaml").write_text("{}")
-    monkeypatch.setattr(provision, "OCPVIRT_CONF_DIR", ns_dir)
+    monkeypatch.setattr(up, "OCPVIRT_CONF_DIR", ns_dir)
     FakeRunner.result, FakeRunner.error, FakeRunner.instances = 0, None, []
-    monkeypatch.setattr(provision, "Provisioner", FakeRunner)
+    monkeypatch.setattr(up, "Provisioner", FakeRunner)
     yield
     log.close_handlers()
 
@@ -62,6 +64,8 @@ def files(tmp_path):
 
 def _argv(tmp_path, files, *extra, namespace=True):
     argv = [
+        "provision",
+        "up",
         "--topology",
         str(files["conf"]),
         "--provider",
@@ -88,7 +92,7 @@ def _replace(argv, option, value):
 
 class TestParser:
     def test_accepts_full_contract(self, tmp_path, files):
-        args = provision.build_parser().parse_args(
+        args = cli.build_parser().parse_args(
             _argv(tmp_path, files, "-c", "a=1", "--log-level", "debug")
         )
         assert args.provider == "ocpvirt"
@@ -99,7 +103,7 @@ class TestParser:
     def test_defaults(self, tmp_path, files):
         argv = _argv(tmp_path, files)
         argv.remove("--disable-console-log")
-        args = provision.build_parser().parse_args(argv)
+        args = cli.build_parser().parse_args(argv)
         assert args.log_level == "info"
         assert args.disable_console_log is False
 
@@ -118,7 +122,7 @@ class TestParser:
         index = argv.index(option)
         del argv[index : index + 2]
         with pytest.raises(SystemExit) as exit_info:
-            provision.build_parser().parse_args(argv)
+            cli.build_parser().parse_args(argv)
         assert exit_info.value.code == 2
         assert option in capsys.readouterr().err
 
@@ -126,7 +130,7 @@ class TestParser:
     def test_unsupported_clouds_rejected(self, tmp_path, files, provider):
         argv = _replace(_argv(tmp_path, files), "--provider", provider)
         with pytest.raises(SystemExit) as exit_info:
-            provision.build_parser().parse_args(argv)
+            cli.build_parser().parse_args(argv)
         assert exit_info.value.code == 2
 
     @pytest.mark.parametrize("value", ["novalue", "=x", "bad key=1"])
@@ -134,7 +138,7 @@ class TestParser:
         self, tmp_path, files, value, capsys
     ):
         with pytest.raises(SystemExit) as exit_info:
-            provision.build_parser().parse_args(
+            cli.build_parser().parse_args(
                 _argv(tmp_path, files, "--custom-config", value)
             )
         assert exit_info.value.code == 2
@@ -144,7 +148,7 @@ class TestParser:
 
     def test_bad_log_level(self, tmp_path, files):
         with pytest.raises(SystemExit):
-            provision.build_parser().parse_args(
+            cli.build_parser().parse_args(
                 _argv(tmp_path, files, "--log-level", "trace")
             )
 
@@ -153,7 +157,7 @@ class TestValidateInputs:
     @staticmethod
     def validate(tmp_path, files, *extra, **kwargs):
         argv = _argv(tmp_path, files, *extra, **kwargs)
-        return provision.validate_inputs(provision.build_parser().parse_args(argv))
+        return up.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_valid_inputs(self, tmp_path, files):
         inputs = self.validate(tmp_path, files, "-c", "use_ipv6=true")
@@ -172,13 +176,13 @@ class TestValidateInputs:
     def test_missing_input_file(self, tmp_path, files, option):
         argv = _replace(_argv(tmp_path, files), option, str(tmp_path / "none.yaml"))
         with pytest.raises(ValidationError, match=option):
-            provision.validate_inputs(provision.build_parser().parse_args(argv))
+            up.validate_inputs(cli.build_parser().parse_args(argv))
 
     @pytest.mark.parametrize("name", ["", ".", "_x", "a b", "a/b", "x" * 64])
     def test_instances_name_rejected(self, tmp_path, files, name):
         argv = _replace(_argv(tmp_path, files), "--env", name)
         with pytest.raises(ValidationError, match="--env"):
-            provision.validate_inputs(provision.build_parser().parse_args(argv))
+            up.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_ocpvirt_requires_namespace(self, tmp_path, files):
         with pytest.raises(ValidationError, match="ocpvirt_namespace"):
@@ -212,10 +216,10 @@ class TestSshOptions:
         return private
 
     def test_defaults(self, tmp_path, files):
-        args = provision.build_parser().parse_args(_argv(tmp_path, files))
+        args = cli.build_parser().parse_args(_argv(tmp_path, files))
         assert args.ssh_private_key is None and args.ssh_pub_key is None
         assert args.strict_host_key_checking is False
-        inputs = provision.validate_inputs(args)
+        inputs = up.validate_inputs(args)
         assert inputs.ssh_private_key is None and inputs.ssh_pub_key is None
         assert inputs.strict_host_key_checking is False
 
@@ -228,7 +232,7 @@ class TestSshOptions:
             str(private),
             "--strict-host-key-checking",
         )
-        inputs = provision.validate_inputs(provision.build_parser().parse_args(argv))
+        inputs = up.validate_inputs(cli.build_parser().parse_args(argv))
         assert inputs.ssh_private_key == private
         assert inputs.ssh_pub_key == Path(f"{private}.pub")
         assert inputs.strict_host_key_checking is True
@@ -236,19 +240,19 @@ class TestSshOptions:
     def test_missing_private_key(self, tmp_path, files):
         argv = _argv(tmp_path, files, "--ssh-private-key", str(tmp_path / "none"))
         with pytest.raises(ValidationError, match="--ssh-private-key"):
-            provision.validate_inputs(provision.build_parser().parse_args(argv))
+            up.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_missing_public_key(self, tmp_path, files):
         private = tmp_path / "id_test"
         private.write_text("private")
         argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
         with pytest.raises(ValidationError, match="public key"):
-            provision.validate_inputs(provision.build_parser().parse_args(argv))
+            up.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_public_key_is_authorized_in_the_vm_conf(self, tmp_path, files):
         private = self.key_pair(tmp_path)
         argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
-        assert provision.main(argv) == provision.EXIT_OK
+        assert cli.main(argv) == exit_codes.EXIT_OK
         prepared = FakeRunner.instances[0].prepared
         assert prepared.ssh_pub_key == self.PUB_KEY
         setup = yaml.safe_load(prepared.vm_conf["instance"]["setup"])
@@ -257,7 +261,7 @@ class TestSshOptions:
         assert self.PUB_KEY in users["root"]["ssh-authorized-keys"]
 
     def test_vm_conf_is_untouched_without_ssh_options(self, tmp_path, files):
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_OK
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
         prepared = FakeRunner.instances[0].prepared
         assert prepared.ssh_pub_key is None
         assert prepared.vm_conf == VM_CONF
@@ -270,7 +274,7 @@ class TestSshOptions:
         conf["globals"][0]["ceph-cluster"]["vm-conf"] = str(cluster_vm_conf)
         files["conf"].write_text(yaml.safe_dump(conf))
         argv = _argv(tmp_path, files, "--ssh-private-key", str(private))
-        assert provision.main(argv) == provision.EXIT_OK
+        assert cli.main(argv) == exit_codes.EXIT_OK
         copy = FakeRunner.instances[0].prepared.conf["globals"][0]["ceph-cluster"][
             "vm-conf"
         ]
@@ -282,7 +286,7 @@ class TestSshOptions:
 
 class TestMain:
     def test_runs_provisioner_with_prepared_data(self, tmp_path, files):
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_OK
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
 
         runner = FakeRunner.instances[0]
         assert runner.inputs.provider == "ocpvirt"
@@ -295,32 +299,32 @@ class TestMain:
         assert f"Run id: {runner.run_id}" in log_file.read_text()
 
     def test_run_dir_and_log_file_are_private(self, tmp_path, files):
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_OK
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
         logs = tmp_path / "logs"
         assert stat.S_IMODE(logs.stat().st_mode) == 0o700
         assert stat.S_IMODE((logs / log.LOG_FILE_NAME).stat().st_mode) == 0o600
 
     def test_disable_console_log_keeps_stderr_empty(self, tmp_path, files, capsys):
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_OK
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
         assert capsys.readouterr().err == ""
 
     def test_log_level_filters_records(self, tmp_path, files):
         argv = _argv(tmp_path, files, "--log-level", "error")
-        assert provision.main(argv) == provision.EXIT_OK
+        assert cli.main(argv) == exit_codes.EXIT_OK
         assert "Run id:" not in (tmp_path / "logs" / log.LOG_FILE_NAME).read_text()
 
     def test_provisioner_failure_exit_code_is_returned(self, tmp_path, files):
         FakeRunner.result = 1
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_FAILURE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_FAILURE
 
     def test_provisioner_validation_error_returns_2(self, tmp_path, files, capsys):
         FakeRunner.error = ValidationError("Bad credentials.")
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_USAGE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_USAGE
         assert "Bad credentials." in capsys.readouterr().err
 
     def test_provisioner_ceph_deploy_error_returns_1(self, tmp_path, files):
         FakeRunner.error = NodeError("boom")
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_FAILURE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_FAILURE
         assert "boom" in (tmp_path / "logs" / log.LOG_FILE_NAME).read_text()
 
     def test_unexpected_exception_returns_1_with_generic_message(
@@ -328,7 +332,7 @@ class TestMain:
     ):
         FakeRunner.error = RuntimeError("token=hunter2-secret leaked")
         argv = _argv(tmp_path, files, "--log-level", "debug")
-        assert provision.main(argv) == provision.EXIT_FAILURE
+        assert cli.main(argv) == exit_codes.EXIT_FAILURE
 
         err = capsys.readouterr().err
         assert "failed unexpectedly" in err and "ceph-deploy.log" in err
@@ -340,7 +344,7 @@ class TestMain:
 
     def test_keyboard_interrupt_returns_130(self, tmp_path, files, capsys):
         FakeRunner.error = KeyboardInterrupt()
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_INTERRUPTED
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_INTERRUPTED
         err = capsys.readouterr().err
         assert "Interrupted" in err and "NOT deleted" in err
 
@@ -348,38 +352,45 @@ class TestMain:
         argv = _replace(
             _argv(tmp_path, files), "--topology", str(tmp_path / "none.yaml")
         )
-        assert provision.main(argv) == provision.EXIT_USAGE
+        assert cli.main(argv) == exit_codes.EXIT_USAGE
         assert "--topology" in capsys.readouterr().err
         assert not (tmp_path / "logs").exists()
 
     def test_argparse_error_returns_2(self, capsys):
-        assert provision.main(["--provider", "aws"]) == provision.EXIT_USAGE
+        assert (
+            cli.main(["provision", "up", "--provider", "aws"]) == exit_codes.EXIT_USAGE
+        )
+        assert "usage:" in capsys.readouterr().err
+
+    def test_flat_form_is_rejected(self, tmp_path, files, capsys):
+        argv = _argv(tmp_path, files)[2:]
+        assert cli.main(argv) == exit_codes.EXIT_USAGE
         assert "usage:" in capsys.readouterr().err
 
     def test_help_returns_0(self, capsys):
-        assert provision.main(["--help"]) == provision.EXIT_OK
+        assert cli.main(["provision", "up", "--help"]) == exit_codes.EXIT_OK
         assert "--topology" in capsys.readouterr().out
 
     def test_invalid_cluster_conf_returns_2_and_logs(self, tmp_path, files, capsys):
         files["conf"].write_text("globals: []\n")
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_USAGE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_USAGE
         assert "globals" in capsys.readouterr().err
 
     def test_invalid_utf8_cluster_conf_is_a_usage_error(self, tmp_path, files, capsys):
         files["conf"].write_bytes(b"globals: \xff\xfe\n")
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_USAGE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_USAGE
         assert "--topology" in capsys.readouterr().err
 
     def test_invalid_vm_conf_is_a_usage_error(self, tmp_path, files, capsys):
         files["os_conf"].write_text("instance: {}\n")
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_USAGE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_USAGE
         assert "create section" in capsys.readouterr().err
 
     def test_secrets_in_inputs_do_not_reach_output_or_log(
         self, tmp_path, files, capsys
     ):
         files["cred"].write_text("password: [unclosed-secret\n")
-        assert provision.main(_argv(tmp_path, files)) == provision.EXIT_USAGE
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_USAGE
         assert "unclosed-secret" not in capsys.readouterr().err
         log_text = (tmp_path / "logs" / log.LOG_FILE_NAME).read_text()
         assert "unclosed-secret" not in log_text
@@ -388,7 +399,7 @@ class TestMain:
         blocker = tmp_path / "blocker"
         blocker.write_text("")
         argv = _replace(_argv(tmp_path, files), "--log-dir", str(blocker / "logs"))
-        assert provision.main(argv) == provision.EXIT_FAILURE
+        assert cli.main(argv) == exit_codes.EXIT_FAILURE
         assert "log directory" in capsys.readouterr().err
 
     def test_shipped_vm_conf_is_accepted(self, tmp_path, files):
@@ -398,4 +409,4 @@ class TestMain:
             "--os-conf",
             str(os_conf / "rhel-9-latest.yaml"),
         )
-        assert provision.main(argv) == provision.EXIT_OK
+        assert cli.main(argv) == exit_codes.EXIT_OK

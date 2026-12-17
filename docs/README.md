@@ -1,6 +1,6 @@
 # Documentation
 
-Guides for provisioning Ceph test clusters with `run.py`, one directory per
+Guides for provisioning Ceph test clusters with `ceph-deploy provision up`, one directory per
 provider. The guides explain how to create the inputs of a run; the
 configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](../conf/).
 
