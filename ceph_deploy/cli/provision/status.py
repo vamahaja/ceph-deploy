@@ -30,6 +30,7 @@ from ceph_deploy.core.config import (
     expand_path,
     parse_custom_config,
     prepare_destroy_run,
+    resolve_use_ipv6,
 )
 from ceph_deploy.core.exceptions import CephDeployError, ValidationError
 from ceph_deploy.core.logger import (
@@ -178,6 +179,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         credentials=credentials,
         ssh_private_key=ssh_private_key,
         custom_config=custom_config,
+        use_ipv6=resolve_use_ipv6(custom_config),
         strict_host_key_checking=bool(args.strict_host_key_checking),
     )
 

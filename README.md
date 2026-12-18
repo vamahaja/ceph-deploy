@@ -51,6 +51,8 @@ See `uv run ceph-deploy provision up --help` for all options.
   succeeded and never replaces an input file. See
   [`docs/cluster-conf/`](docs/cluster-conf/README.md) for the format, a sample
   and the commands.
+- `-c use_ipv6=true` records and connects to the IPv6 address of the nodes
+  where the provider reports one (`up` and `status`).
 - `-c ocpvirt_namespace=<namespace>` selects `conf/providers/ocpvirt/<namespace>.yaml`,
   see [`conf/providers/`](conf/providers/README.md) for the available namespaces.
 - `-c ibmc_vpc=<name>` optionally selects `conf/providers/ibmc/<name>.yaml`, see

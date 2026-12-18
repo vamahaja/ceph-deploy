@@ -24,6 +24,7 @@ from ceph_deploy.core.config import (
     prepare_run,
     provider_conf_dir,
     resolve_ssh_pub_key_path,
+    resolve_use_ipv6,
 )
 from ceph_deploy.core.exceptions import CephDeployError, ValidationError
 from ceph_deploy.core.logger import (
@@ -112,8 +113,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         default=[],
         type=_custom_config_arg,
         metavar="KEY=VALUE",
-        help="Provisioning option of the provider, e.g. ocpvirt_namespace "
-        "(mandatory for ocpvirt) or onecloud_site. Repeatable.",
+        help="Provisioning option of the provider, e.g. ibmc_vpc, onecloud_site, "
+        "ocpvirt_namespace (mandatory for ocpvirt) or use_ipv6. Repeatable.",
     )
     parser.add_argument(
         "--strict-host-key-checking",
@@ -247,6 +248,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         ssh_private_key=ssh_private_key,
         ssh_pub_key=ssh_pub_key,
         custom_config=custom_config,
+        use_ipv6=resolve_use_ipv6(custom_config),
         strict_host_key_checking=bool(args.strict_host_key_checking),
     )
 

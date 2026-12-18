@@ -169,6 +169,12 @@ class TestHappyPath:
         key = conf["globals"][0]["ceph-cluster"]["nodes"][0]["root_private_key"]
         assert key == str(tmp_path / "mykey")
 
+    def test_use_ipv6_reaches_the_nodes(self, tmp_path):
+        p = make_provisioner(tmp_path, use_ipv6=True)
+        assert p.run() == 0
+        assert p.clusters[0].use_ipv6 is True
+        assert all(node.use_ipv6 for node in p.clusters[0].nodes)
+
     def test_run_id_is_generated_when_omitted(self, tmp_path):
         p = make_provisioner(tmp_path)
         other = prov.Provisioner(p.inputs, p.prepared, p.run_dir, p.logger)
