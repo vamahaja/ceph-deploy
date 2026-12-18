@@ -34,6 +34,7 @@ class RunInputs:
     credentials: Path
     os_conf: Optional[Path] = None
     output_cluster_conf: Optional[Path] = None
+    image: Optional[str] = None
     run_id: Optional[str] = None
     ssh_private_key: Optional[Path] = None
     ssh_pub_key: Optional[Path] = None
@@ -249,7 +250,9 @@ def validate_conf(conf: Any) -> None:
         )
 
 
-def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
+def validate_vm_conf(
+    vm_conf: Any, cloud_type: str, validate_image: bool = True
+) -> None:
     """Validate the OS configuration (``--os-conf``) independently of the provider.
 
     Rules:
@@ -261,6 +264,8 @@ def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
           by cloud name; ``image_id`` / ``imageID`` (onecloud) is a number.
 
     Providers check the values they use; this catches a wrong shape early.
+    ``validate_image=False`` skips the image rules, for an OS configuration
+    whose image is replaced by ``--image``.
 
     Raises:
         ValidationError: On the first violation found. Messages never
@@ -296,6 +301,9 @@ def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
                 "The VM configuration instance setup is not a valid cloud-config."
             )
 
+    if not validate_image:
+        return
+
     if cloud_type == "onecloud":
         for key in ("image_id", "imageID"):
             value = create.get(key)
@@ -319,6 +327,35 @@ def validate_vm_conf(vm_conf: Any, cloud_type: str) -> None:
         raise ValidationError(
             f"The VM configuration image-name has no image for {cloud_type}."
         )
+
+
+def apply_image(vm_conf: Dict[str, Any], cloud_type: str, image: str) -> None:
+    """Override the image of a VM configuration in place.
+
+    onecloud selects the image by numeric id (``imageID`` would take
+    precedence over ``image_id`` and is removed); the other clouds use
+    ``image-name``.
+
+    Raises:
+        ValidationError: If the VM configuration has no ``instance.create`` section
+            or a non-numeric or non-positive image is given for onecloud.
+    """
+    create = (vm_conf.get("instance") or {}).get("create")
+    if not isinstance(create, dict) or not create:
+        raise ValidationError(
+            "The VM configuration does not have the instance create section."
+        )
+
+    if cloud_type == "onecloud":
+        if not re.fullmatch(r"[0-9]+", str(image)) or int(image) < 1:
+            raise ValidationError(
+                "onecloud requires --image to be a positive numeric image id."
+            )
+        create.pop("imageID", None)
+        create["image_id"] = int(image)
+        return
+
+    create["image-name"] = image
 
 
 def configure_ssh_user(vm_conf: Dict[str, Any], pub_key: str) -> None:
@@ -452,10 +489,12 @@ def _write_private_yaml(path: Path, data: Mapping[str, Any]) -> None:
 def prepare_vm_confs(
     conf: Dict[str, Any],
     vm_conf: Dict[str, Any],
+    cloud_type: str,
+    image: Optional[str],
     ssh_pub_key: Optional[str],
     run_dir: Any,
 ) -> List[Path]:
-    """Authorize the SSH public key in the VM configurations.
+    """Apply the ``--image`` and SSH key overrides to the VM configurations.
 
     The top level VM configuration is updated in memory. VM configurations referenced by
     clusters (``ceph-cluster.vm-conf``) are read again by node creation, so
@@ -469,9 +508,12 @@ def prepare_vm_confs(
         ValidationError: If a VM configuration cannot be loaded or updated, or the
             copy cannot be written.
     """
-    if not ssh_pub_key:
+    if image:
+        apply_image(vm_conf, cloud_type, image)
+    if ssh_pub_key:
+        configure_ssh_user(vm_conf, ssh_pub_key)
+    if not (image or ssh_pub_key):
         return []
-    configure_ssh_user(vm_conf, ssh_pub_key)
 
     logger = get_logger("config")
     written: List[Path] = []
@@ -484,7 +526,10 @@ def prepare_vm_confs(
         cluster_vm_conf = load_yaml_mapping(
             vm_conf_path, f"the VM configuration of globals[{index}]"
         )
-        configure_ssh_user(cluster_vm_conf, ssh_pub_key)
+        if image:
+            apply_image(cluster_vm_conf, cloud_type, image)
+        if ssh_pub_key:
+            configure_ssh_user(cluster_vm_conf, ssh_pub_key)
 
         updated = Path(run_dir) / f"vm-conf-{index}-{Path(str(vm_conf_path)).name}"
         try:
@@ -526,8 +571,8 @@ def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
     """Load the YAML inputs, validate them and prepare the OS configurations.
 
     The credentials are only checked to be a YAML mapping here; their
-    content is interpreted by the provider. The SSH public key is authorized
-    in the OS configurations (copies are written to ``run_dir``).
+    content is interpreted by the provider. The image and SSH key overrides
+    are applied to the OS configurations (copies are written to ``run_dir``).
     """
     logger = get_logger("cli")
     ssh_pub_key = None
@@ -549,9 +594,11 @@ def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
         logger.info("Custom config keys: %s", ", ".join(sorted(inputs.custom_config)))
 
     validate_conf(topology)
-    validate_vm_conf(os_conf, inputs.provider)
+    validate_vm_conf(os_conf, inputs.provider, validate_image=not inputs.image)
 
-    prepare_vm_confs(topology, os_conf, ssh_pub_key, run_dir)
+    prepare_vm_confs(
+        topology, os_conf, inputs.provider, inputs.image, ssh_pub_key, run_dir
+    )
     return PreparedRun(topology, os_conf, credentials, ssh_pub_key)
 
 

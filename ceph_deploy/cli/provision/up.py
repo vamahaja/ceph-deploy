@@ -41,6 +41,7 @@ OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
 
 _NAMESPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 _ENV_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
+_IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,254}$")
 _CUSTOM_CONFIG_ARG_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*=")
 
 
@@ -94,6 +95,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         required=True,
         metavar="FILE",
         help="Credentials file.",
+    )
+    parser.add_argument(
+        "--image",
+        help="Image for the instances; overrides the image of the OS "
+        "configuration. Image name for ibmc and ocpvirt, positive numeric image "
+        "id for onecloud.",
     )
     parser.add_argument(
         "--ssh-private-key",
@@ -231,6 +238,15 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     if provider == "ocpvirt":
         _validate_ocpvirt_namespace(custom_config)
 
+    image = args.image
+    if image is not None:
+        if not _IMAGE_RE.match(image):
+            raise ValidationError("--image contains unsupported characters.")
+        if provider == "onecloud" and not (image.isdigit() and int(image) >= 1):
+            raise ValidationError(
+                "onecloud requires --image to be a positive numeric image id."
+            )
+
     ssh_private_key = None
     if args.ssh_private_key:
         ssh_private_key = _require_file(args.ssh_private_key, "--ssh-private-key")
@@ -245,6 +261,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         output_cluster_conf=output_cluster_conf,
         env=env,
         credentials=credentials,
+        image=image,
         ssh_private_key=ssh_private_key,
         ssh_pub_key=ssh_pub_key,
         custom_config=custom_config,

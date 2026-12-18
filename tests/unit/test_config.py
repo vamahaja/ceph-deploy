@@ -244,6 +244,128 @@ class TestValidateVmConf:
     def test_onecloud_ignores_image_name(self):
         config.validate_vm_conf(_vm_conf(**{"image-name": 5}), "onecloud")
 
+    @pytest.mark.parametrize(
+        ("cloud", "create"),
+        [
+            ("ibmc", {"image-name": 5}),
+            ("ibmc", {"image-name": {"ocpvirt": "x"}}),
+            ("onecloud", {"image_id": "abc"}),
+            ("onecloud", {"imageID": True}),
+        ],
+    )
+    def test_image_rules_can_be_skipped(self, cloud, create):
+        config.validate_vm_conf(_vm_conf(**create), cloud, validate_image=False)
+
+    def test_shape_rules_still_apply_without_image_rules(self):
+        with pytest.raises(ValidationError, match="create section"):
+            config.validate_vm_conf({"instance": {}}, "ibmc", validate_image=False)
+
+
+class TestParseCustomConfig:
+    def test_parses_pairs_and_keeps_extra_equals(self):
+        result = config.parse_custom_config(["a=1", "b=x=y", "a=2", "c="])
+        assert result == {"a": "2", "b": "x=y", "c": ""}
+
+    def test_empty(self):
+        assert config.parse_custom_config(None) == {}
+        assert config.parse_custom_config([]) == {}
+
+    @pytest.mark.parametrize("item", ["novalue", "=x", "bad key=1", "-k=1", "a/b=1"])
+    def test_rejects_bad_format_without_echo(self, item):
+        with pytest.raises(ValidationError) as err:
+            config.parse_custom_config([item])
+        assert item not in str(err.value)
+
+
+class TestApplyImage:
+    def test_image_name_for_non_onecloud(self):
+        vm_conf = {"instance": {"create": {"image-name": "old"}}}
+        config.apply_image(vm_conf, "ibmc", "rhel-96-server-amd64-kvm")
+        assert vm_conf["instance"]["create"]["image-name"] == "rhel-96-server-amd64-kvm"
+
+    def test_image_id_for_onecloud(self):
+        vm_conf = {"instance": {"create": {"imageID": 1, "image_id": 2}}}
+        config.apply_image(vm_conf, "onecloud", "536")
+        assert vm_conf["instance"]["create"] == {"image_id": 536}
+
+    @pytest.mark.parametrize("image", ["RHEL-9", "0", "000", "-1", "1.5", ""])
+    def test_onecloud_requires_positive_numeric(self, image):
+        vm_conf = {"instance": {"create": {"image_id": 2}}}
+        with pytest.raises(ValidationError, match="positive numeric"):
+            config.apply_image(vm_conf, "onecloud", image)
+        assert vm_conf["instance"]["create"] == {"image_id": 2}
+
+    @pytest.mark.parametrize(
+        "vm_conf", [{}, {"instance": {}}, {"instance": {"create": {}}}]
+    )
+    def test_missing_create_section(self, vm_conf):
+        with pytest.raises(ValidationError, match="create section"):
+            config.apply_image(vm_conf, "ibmc", "x")
+
+
+class TestPrepareRunImage:
+    @staticmethod
+    def _inputs(tmp_path, provider, create, image):
+        topology = tmp_path / "topology.yaml"
+        topology.write_text(
+            yaml.safe_dump(
+                {"globals": [{"ceph-cluster": {"node1": {"role": ["mon"]}}}]}
+            )
+        )
+        os_conf = tmp_path / "os-conf.yaml"
+        os_conf.write_text(yaml.safe_dump({"instance": {"create": create}}))
+        cred = tmp_path / "cred.yaml"
+        cred.write_text("{}")
+        return config.RunInputs(
+            provider=provider,
+            topology=topology,
+            env="env",
+            credentials=cred,
+            os_conf=os_conf,
+            image=image,
+        )
+
+    @pytest.mark.parametrize(
+        ("provider", "create", "image", "key", "expected"),
+        [
+            ("ibmc", {"image-name": 5}, "rhel-9", "image-name", "rhel-9"),
+            (
+                "ibmc",
+                {"image-name": {"ocpvirt": "x"}},
+                "rhel-9",
+                "image-name",
+                "rhel-9",
+            ),
+            ("onecloud", {"image_id": "abc"}, "536", "image_id", 536),
+            ("onecloud", {"imageID": True}, "536", "image_id", 536),
+        ],
+    )
+    def test_image_replaces_an_invalid_image(
+        self, tmp_path, provider, create, image, key, expected
+    ):
+        inputs = self._inputs(tmp_path, provider, create, image)
+        prepared = config.prepare_run(inputs, tmp_path)
+        assert prepared.os_conf["instance"]["create"][key] == expected
+
+    @pytest.mark.parametrize(
+        ("provider", "create"),
+        [
+            ("ibmc", {"image-name": 5}),
+            ("onecloud", {"image_id": "abc"}),
+        ],
+    )
+    def test_invalid_image_is_still_rejected_without_image(
+        self, tmp_path, provider, create
+    ):
+        inputs = self._inputs(tmp_path, provider, create, None)
+        with pytest.raises(ValidationError):
+            config.prepare_run(inputs, tmp_path)
+
+    def test_shape_errors_are_reported_with_image(self, tmp_path):
+        inputs = self._inputs(tmp_path, "ibmc", {}, "rhel-9")
+        with pytest.raises(ValidationError, match="create section"):
+            config.prepare_run(inputs, tmp_path)
+
 
 class TestConfigureSshUser:
     def test_authorizes_key_for_cephuser_and_root_idempotently(self):
@@ -358,7 +480,9 @@ class TestPrepareVmConfs:
     @staticmethod
     def _cluster_vm_conf(tmp_path):
         path = tmp_path / "cluster-inv.yaml"
-        path.write_text(yaml.safe_dump({"instance": {"create": {"a": 1}, "setup": ""}}))
+        path.write_text(
+            yaml.safe_dump({"instance": {"create": {"image-name": "old"}, "setup": ""}})
+        )
         return str(path)
 
     def test_cluster_vm_conf_copy_written_privately(self, tmp_path):
@@ -366,19 +490,26 @@ class TestPrepareVmConfs:
         run_dir.mkdir()
         cluster_inv = self._cluster_vm_conf(tmp_path)
         conf = {"globals": [{"ceph-cluster": {"name": "ceph", "vm-conf": cluster_inv}}]}
-        vm_conf = {"instance": {"create": {"a": 1}}}
+        vm_conf = {"instance": {"create": {"image-name": "old"}}}
 
-        written = config.prepare_vm_confs(conf, vm_conf, PUB_KEY, run_dir)
+        written = config.prepare_vm_confs(
+            conf, vm_conf, "ibmc", "img-1", PUB_KEY, run_dir
+        )
 
+        assert vm_conf["instance"]["create"]["image-name"] == "img-1"
         assert "cephuser" in vm_conf["instance"]["setup"]
         updated = conf["globals"][0]["ceph-cluster"]["vm-conf"]
         assert written == [run_dir / "vm-conf-0-cluster-inv.yaml"]
         assert updated == str(written[0])
         assert stat.S_IMODE(written[0].stat().st_mode) == 0o600
         content = yaml.safe_load(written[0].read_text())
+        assert content["instance"]["create"]["image-name"] == "img-1"
         assert PUB_KEY in content["instance"]["setup"]
         # the original file is left untouched
-        assert PUB_KEY not in open(cluster_inv).read()
+        assert (
+            yaml.safe_load(open(cluster_inv))["instance"]["create"]["image-name"]
+            == "old"
+        )
 
     def test_existing_copy_is_made_private(self, tmp_path):
         run_dir = tmp_path / "run"
@@ -390,30 +521,37 @@ class TestPrepareVmConfs:
             "globals": [{"ceph-cluster": {"vm-conf": self._cluster_vm_conf(tmp_path)}}]
         }
 
-        config.prepare_vm_confs(conf, {"instance": {}}, PUB_KEY, run_dir)
+        config.prepare_vm_confs(
+            conf, {"instance": {"create": {"a": 1}}}, "ibmc", "img", None, run_dir
+        )
 
         assert stat.S_IMODE(existing.stat().st_mode) == 0o600
 
-    def test_no_key_leaves_conf_untouched(self, tmp_path):
+    def test_no_overrides_leaves_conf_untouched(self, tmp_path):
         cluster_inv = self._cluster_vm_conf(tmp_path)
         conf = {"globals": [{"ceph-cluster": {"vm-conf": cluster_inv}}]}
-        vm_conf = {}
-        assert config.prepare_vm_confs(conf, vm_conf, None, tmp_path) == []
-        assert vm_conf == {}
+        assert config.prepare_vm_confs(conf, {}, "ibmc", None, None, tmp_path) == []
         assert conf["globals"][0]["ceph-cluster"]["vm-conf"] == cluster_inv
 
     def test_clusters_without_vm_conf_are_skipped(self, tmp_path):
         conf = {"globals": [{"ceph-cluster": {"name": "ceph"}}]}
-        assert config.prepare_vm_confs(conf, {}, PUB_KEY, tmp_path) == []
+        vm_conf = {"instance": {"create": {"image-name": "old"}}}
+        assert (
+            config.prepare_vm_confs(conf, vm_conf, "ibmc", "img", None, tmp_path) == []
+        )
 
     def test_missing_cluster_vm_conf(self, tmp_path):
         conf = {"globals": [{"ceph-cluster": {"vm-conf": str(tmp_path / "none.yaml")}}]}
+        vm_conf = {"instance": {"create": {"image-name": "old"}}}
         with pytest.raises(ValidationError, match="VM configuration"):
-            config.prepare_vm_confs(conf, {}, PUB_KEY, tmp_path)
+            config.prepare_vm_confs(conf, vm_conf, "ibmc", "img", None, tmp_path)
 
     def test_unwritable_run_dir(self, tmp_path):
         conf = {
             "globals": [{"ceph-cluster": {"vm-conf": self._cluster_vm_conf(tmp_path)}}]
         }
+        vm_conf = {"instance": {"create": {"image-name": "old"}}}
         with pytest.raises(ValidationError, match="Unable to write"):
-            config.prepare_vm_confs(conf, {}, PUB_KEY, tmp_path / "missing")
+            config.prepare_vm_confs(
+                conf, vm_conf, "ibmc", "img", None, tmp_path / "missing"
+            )

@@ -159,6 +159,9 @@ uv run ceph-deploy provision up \
 
 The 6 node + 2 client topology is `topologies/onecloud/6node-2client-cluster.yaml`.
 
+`--image <image id>` (a positive number) overrides the image of the OS
+configuration.
+
 ## Failed runs
 
 The VMs that were created are **not** deleted when a run fails or is
