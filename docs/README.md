@@ -12,6 +12,7 @@ configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](.
 | [`ibmc/`](ibmc/README.md) | IBM Cloud VPC: credentials, VPC platform files, placement and DNS. |
 | [`ocpvirt/`](ocpvirt/README.md) | OCP Virtualization: credentials, namespace configs, sizing and quota checks. |
 | [`manifest/`](manifest/README.md) | `ceph-deploy manifest list`: the qe-ceph-manifest format, filters, and the configuration of the manifest repository and its authentication. |
+| [`onecloud/`](onecloud/README.md) | OneCloud: credentials, site resources (project, VLAN, image) and OS configurations. |
 
 ## Related configurations
 

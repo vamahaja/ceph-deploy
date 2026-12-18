@@ -18,32 +18,36 @@ uv sync
 
 ## Usage
 
-`ceph-deploy provision up` provisions the systems of the clusters in a cluster topology on
-OCP Virt (`--provider ocpvirt`) or IBM Cloud VPC (`--provider ibmc`). For each
-cluster it creates the systems, connects to them over SSH and prints a summary
-with the IP addresses. Disk capture, `--store-file` and OneCloud are added in
-later changes.
+`ceph-deploy provision up` provisions the systems of the clusters in a cluster
+topology on OCP Virt (`--provider ocpvirt`), IBM Cloud VPC (`--provider ibmc`)
+or OneCloud (`--provider onecloud`). For each cluster it creates the systems,
+connects to them over SSH and prints a summary with the IP addresses. Disk
+capture and `--store-file` are added in later changes.
 
 ```
 uv run ceph-deploy provision up \
     --topology <topology.yaml> \
     --os-conf <os-conf.yaml> \
-    --provider <ocpvirt|ibmc> \
+    --provider <ocpvirt|ibmc|onecloud> \
     --env <name> \
     --credentials <credentials.yaml> \
-    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name> \
+    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name|onecloud_site=site> \
     --ssh-private-key <path-to-private-key>
 ```
 
 See `uv run ceph-deploy provision up --help` for all options.
 
 - `--credentials`: credentials file, see
-  [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml) or
-  [`docs/ibmc/cred-example.yaml`](docs/ibmc/cred-example.yaml).
+  [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml),
+  [`docs/ibmc/cred-example.yaml`](docs/ibmc/cred-example.yaml) or
+  [`docs/onecloud/cred-example.yaml`](docs/onecloud/cred-example.yaml).
 - `-c ocpvirt_namespace=<namespace>` selects `conf/providers/ocpvirt/<namespace>.yaml`,
   see [`conf/providers/`](conf/providers/README.md) for the available namespaces.
 - `-c ibmc_vpc=<name>` optionally selects `conf/providers/ibmc/<name>.yaml`, see
   [`docs/ibmc/`](docs/ibmc/README.md).
+- `-c onecloud_*=<value>` optionally overrides the site, project, group, VLAN,
+  image or resource profile of the OS configuration, see
+  [`docs/onecloud/`](docs/onecloud/README.md).
 - `--env` is the prefix of the instance names; `.` is replaced by
   `-`.
 - `--ssh-private-key`: key used to access the systems as `cephuser` (and
@@ -57,20 +61,22 @@ See `uv run ceph-deploy provision up --help` for all options.
 
 After the systems are created the tool waits 15 seconds, then connects as
 `cephuser` and `root` (with retries and exponential backoff) and adopts the
-hostname each system reports.
+hostname each system reports. OneCloud nodes are logged in once with the
+bootstrap key through the system `ssh` client, which authorizes the regular key
+(see [`docs/onecloud/`](docs/onecloud/README.md)).
 
 Systems that were created are NOT deleted when a run fails or is interrupted;
 the summary and the log file list them so they can be removed manually or via `ceph-deploy provision destroy`.
 
-`ceph-deploy provision destroy` tears down and deletes the cloud resources (VirtualMachines, DataVolumes, secrets on OCP Virt; instances, DNS records on IBM Cloud) created for a given topology and environment prefix:
+`ceph-deploy provision destroy` tears down and deletes the cloud resources (VirtualMachines, DataVolumes, secrets on OCP Virt; instances, DNS records on IBM Cloud; clusters and VMs on OneCloud) created for a given topology and environment prefix:
 
 ```
 uv run ceph-deploy provision destroy \
     --topology <topology.yaml> \
-    --provider <ocpvirt|ibmc> \
+    --provider <ocpvirt|ibmc|onecloud> \
     --env <name> \
     --credentials <credentials.yaml> \
-    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name> \
+    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name|onecloud_site=site> \
     [--dry-run]
 ```
 
@@ -118,7 +124,9 @@ download or manifest failure, 2 usage or validation error.
 - [`docs/`](docs/README.md): guides per provider, e.g.
   [`docs/ocpvirt/`](docs/ocpvirt/README.md) (credentials, namespace configs,
   sizing, quota checks), [`docs/ibmc/`](docs/ibmc/README.md) (credentials,
-  VPC platform files, placement, DNS) and
+  VPC platform files, placement, DNS),
+  [`docs/onecloud/`](docs/onecloud/README.md) (credentials, site resources,
+  OS configurations) and
   [`docs/manifest/`](docs/manifest/README.md) (manifest format, filters and
   configuration).
 - [`topologies/`](topologies/README.md): cluster topology definitions

@@ -88,7 +88,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         type=_custom_config_arg,
         metavar="KEY=VALUE",
         help="Option of the provider, e.g. ocpvirt_namespace "
-        "(mandatory for ocpvirt). Repeatable.",
+        "(mandatory for ocpvirt) or onecloud_site. Repeatable.",
     )
     parser.add_argument(
         "--dry-run",
