@@ -4,8 +4,8 @@ import itertools
 import threading
 from typing import Any, Dict, List, Optional
 
-from ceph_deploy.providers.ibmc.api import IbmcApiError, Waiter
-from ceph_deploy.providers.ibmc.config import IbmcConfig, IbmcPlatform
+from cephforge.providers.ibmc.api import IbmcApiError, Waiter
+from cephforge.providers.ibmc.config import IbmcConfig, IbmcPlatform
 
 PLACEHOLDER_IAM = "placeholder-iam-0000000000"
 FAKE_CLOUD_DATA = "#cloud-config\nssh_authorized_keys:\n  - ssh-ed25519 FAKEKEYDATA\n"

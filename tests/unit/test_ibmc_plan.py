@@ -1,10 +1,10 @@
-"""Tests for ceph_deploy.providers.ibmc.plan (VM configuration and cluster-conf)."""
+"""Tests for cephforge.providers.ibmc.plan (VM configuration and cluster-conf)."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.ibmc.config import IbmcPlatform
-from ceph_deploy.providers.ibmc.plan import (
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.ibmc.config import IbmcPlatform
+from cephforge.providers.ibmc.plan import (
     build_specs,
     cluster_section,
     node_keys,

@@ -1,14 +1,14 @@
-"""Tests for ceph_deploy.providers.ibmc.node (IbmcNode)."""
+"""Tests for cephforge.providers.ibmc.node (IbmcNode)."""
 
 import logging
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError, ValidationError
-from ceph_deploy.providers.base import VMNode
-from ceph_deploy.providers.ibmc.api import IbmcApiError, IbmcResourceNotFound
-from ceph_deploy.providers.ibmc.dns import DnsRecords
-from ceph_deploy.providers.ibmc.node import IbmcNode
+from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.providers.base import VMNode
+from cephforge.providers.ibmc.api import IbmcApiError, IbmcResourceNotFound
+from cephforge.providers.ibmc.dns import DnsRecords
+from cephforge.providers.ibmc.node import IbmcNode
 from tests.unit.ibmc_fakes import (
     DNS_SVC_ID,
     FAKE_CLOUD_DATA,

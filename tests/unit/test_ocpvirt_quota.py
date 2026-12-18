@@ -1,10 +1,10 @@
-"""Tests for ceph_deploy.providers.ocpvirt.quota."""
+"""Tests for cephforge.providers.ocpvirt.quota."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ProviderError, ValidationError
-from ceph_deploy.providers.ocpvirt.api import KubeApiError
-from ceph_deploy.providers.ocpvirt.quota import (
+from cephforge.core.exceptions import ProviderError, ValidationError
+from cephforge.providers.ocpvirt.api import KubeApiError
+from cephforge.providers.ocpvirt.quota import (
     QuotaChecker,
     format_bytes_gib,
     format_cpu_millicores,

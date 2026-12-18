@@ -2,9 +2,9 @@
 
 from typing import Any, Dict, List, Optional
 
-from ceph_deploy.core.exceptions import NodeError, SSHError
-from ceph_deploy.core.models import ClusterNode, RolesContainer
-from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
+from cephforge.core.exceptions import NodeError, SSHError
+from cephforge.core.models import ClusterNode, RolesContainer
+from cephforge.providers.base import CloudProvider, DestroyResult, SSHSettings
 
 KEY_PATH = "/keys/id_test"
 

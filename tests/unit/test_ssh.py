@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.core.ssh (paramiko is mocked, no network is used)."""
+"""Tests for cephforge.core.ssh (paramiko is mocked, no network is used)."""
 
 import logging
 import threading
@@ -7,9 +7,9 @@ from unittest import mock
 import paramiko
 import pytest
 
-from ceph_deploy.core import ssh
-from ceph_deploy.core.exceptions import NodeError, SSHError, ValidationError
-from ceph_deploy.core.ssh import SSHConnection
+from cephforge.core import ssh
+from cephforge.core.exceptions import NodeError, SSHError, ValidationError
+from cephforge.core.ssh import SSHConnection
 
 PASSPHRASE = "pa55-phrase-XYZ"
 
@@ -30,7 +30,7 @@ class ListHandler(logging.Handler):
 @pytest.fixture
 def logs():
     handler = ListHandler()
-    logger = logging.getLogger("ceph_deploy.ssh")
+    logger = logging.getLogger("cephforge.ssh")
     old_level = logger.level
     logger.setLevel(logging.DEBUG)
     logger.addHandler(handler)

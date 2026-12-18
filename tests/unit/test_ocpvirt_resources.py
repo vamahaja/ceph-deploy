@@ -1,9 +1,9 @@
-"""Tests for ceph_deploy.providers.ocpvirt.resources."""
+"""Tests for cephforge.providers.ocpvirt.resources."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.ocpvirt.resources import (
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.ocpvirt.resources import (
     ResourceBuilder,
     build_datavolume_spec,
     cloudinit_secret_name,
@@ -183,7 +183,7 @@ class TestResourceBuilder:
         body = self.builder.blank_datavolume("vm-vol-0", 25)
         assert body["kind"] == "DataVolume"
         assert body["metadata"]["namespace"] == "test-ns"
-        assert body["metadata"]["labels"]["ceph-deploy/precreated-volume"] == "true"
+        assert body["metadata"]["labels"]["cephforge/precreated-volume"] == "true"
         assert body["spec"]["source"] == {"blank": {}}
         assert body["spec"]["storage"]["resources"]["requests"]["storage"] == "25Gi"
 
@@ -195,7 +195,7 @@ class TestResourceBuilder:
         secret = self.builder.cloudinit_secret("vm-cloudinit", FAKE_CLOUD_DATA)
         assert secret.metadata.name == "vm-cloudinit"
         assert secret.metadata.namespace == "test-ns"
-        assert secret.metadata.labels["ceph-deploy/cloudinit"] == "true"
+        assert secret.metadata.labels["cephforge/cloudinit"] == "true"
         assert secret.string_data == {"userdata": FAKE_CLOUD_DATA}
 
     def test_cloudinit_secret_default_content(self):
@@ -296,8 +296,8 @@ class TestResourceBuilder:
     def test_vm_labels(self):
         vm = self._vm()
         assert vm["metadata"]["labels"] == {
-            "app": "ceph-deploy",
-            "ceph-deploy/node-name": "ceph-node1",
+            "app": "cephforge",
+            "cephforge/node-name": "ceph-node1",
         }
 
     def test_vm_exclusive_sizing(self):

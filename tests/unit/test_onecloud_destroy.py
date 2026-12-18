@@ -2,10 +2,10 @@
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError
-from ceph_deploy.providers.base import DestroyResult
-from ceph_deploy.providers.onecloud import OnecloudProvider
-from ceph_deploy.providers.onecloud.api import OnecloudApiError
+from cephforge.core.exceptions import NodeError
+from cephforge.providers.base import DestroyResult
+from cephforge.providers.onecloud import OnecloudProvider
+from cephforge.providers.onecloud.api import OnecloudApiError
 from tests.unit.onecloud_fakes import FakeOnecloudApi, make_cloud_cred, make_waiter
 
 CLUSTER = {"name": "ceph"}

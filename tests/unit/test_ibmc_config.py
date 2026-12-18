@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.providers.ibmc.config."""
+"""Tests for cephforge.providers.ibmc.config."""
 
 import random
 
 import pytest
 import yaml
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.ibmc.config import (
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.ibmc.config import (
     IbmcConfig,
     IbmcCustomConfig,
     IbmcPlatform,
@@ -272,7 +272,7 @@ class TestFromSources:
 
 class TestDatacenterResolution:
     def platform_config(self, **platform):
-        from ceph_deploy.providers.ibmc.config import IbmcPlatform
+        from cephforge.providers.ibmc.config import IbmcPlatform
 
         return make_config(
             platform=IbmcPlatform.from_mapping(make_platform(**platform))

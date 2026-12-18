@@ -1,7 +1,7 @@
 ---
 # Test cluster: 4 nodes (3 mon, 2 OSD nodes, 1 client).
 # Validate with:
-#   uv run ceph-deploy provision up \
+#   uv run cephforge provision up \
 #     --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
 #     --provider <ibmc|ocpvirt|onecloud>
 #

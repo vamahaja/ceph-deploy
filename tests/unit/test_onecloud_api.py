@@ -1,10 +1,10 @@
-"""Tests for ceph_deploy.providers.onecloud.api (no network)."""
+"""Tests for cephforge.providers.onecloud.api (no network)."""
 
 import pytest
 import requests
 
-from ceph_deploy.providers.onecloud import api as api_mod
-from ceph_deploy.providers.onecloud.api import (
+from cephforge.providers.onecloud import api as api_mod
+from cephforge.providers.onecloud.api import (
     OnecloudApi,
     OnecloudApiError,
     parse_items,

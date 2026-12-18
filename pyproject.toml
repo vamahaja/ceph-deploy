@@ -1,7 +1,7 @@
 [project]
-name = "ceph-deploy"
+name = "cephforge"
 version = "0.1.0"
-description = "Ceph cluster deployment scripts used for testing with cephci."
+description = "Command-line toolkit to forge Ceph test environments."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 # Direct dependencies are pinned to the latest stable versions verified on
@@ -22,17 +22,17 @@ dependencies = [
 ]
 
 [project.scripts]
-ceph-deploy = "ceph_deploy.cli:main"
+cephforge = "cephforge.cli:main"
 
 [build-system]
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["ceph_deploy"]
+packages = ["cephforge"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"conf/providers" = "ceph_deploy/conf/providers"
+"conf/providers" = "cephforge/conf/providers"
 
 # Dev tools are pinned to the latest stable versions verified on PyPI on
 # 2026-12-15; transitive pins are recorded in uv.lock.

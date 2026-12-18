@@ -1,14 +1,14 @@
-"""Tests for ceph_deploy.providers.ocpvirt.node."""
+"""Tests for cephforge.providers.ocpvirt.node."""
 
 import logging
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError, ValidationError
-from ceph_deploy.providers.ocpvirt.node import OcpVirtNode
-from ceph_deploy.providers.ocpvirt.resources import APP_LABEL
-from ceph_deploy.providers.ocpvirt.sizing import VmSizing
-from ceph_deploy.providers.ocpvirt.volumes import PRECREATED_LABEL
+from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.providers.ocpvirt.node import OcpVirtNode
+from cephforge.providers.ocpvirt.resources import APP_LABEL
+from cephforge.providers.ocpvirt.sizing import VmSizing
+from cephforge.providers.ocpvirt.volumes import PRECREATED_LABEL
 from tests.unit.ocpvirt_fakes import (
     FAKE_CLOUD_DATA,
     PLACEHOLDER_BEARER,

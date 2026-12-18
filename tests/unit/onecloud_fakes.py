@@ -4,7 +4,7 @@ import itertools
 import threading
 from typing import Any, Dict, List, Optional
 
-from ceph_deploy.providers.onecloud.api import OnecloudApiError, Waiter
+from cephforge.providers.onecloud.api import OnecloudApiError, Waiter
 
 PLACEHOLDER_TOKEN = "placeholder-token-0000000000"
 BASE_URL = "https://onecloud.example.invalid/api/v3"

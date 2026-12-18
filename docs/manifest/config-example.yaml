@@ -1,7 +1,7 @@
 # Manifest tool configuration example. Every key is optional; without a file
 # the defaults below apply. Use it with:
-#   ceph-deploy manifest list --config <this file> ...
-# or copy it to ~/.ceph-deploy.yaml, which is read when --config is not given.
+#   cephforge manifest list --config <this file> ...
+# or copy it to ~/.cephforge.yaml, which is read when --config is not given.
 # Replace the placeholder values; never put the token itself in this file.
 manifest:
   # Base URL of the raw manifest files (https only, no user or password).

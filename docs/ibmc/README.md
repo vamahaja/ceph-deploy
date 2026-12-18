@@ -1,9 +1,8 @@
 # IBM Cloud VPC (ibmc)
 
-`ceph-deploy provision up --provider ibmc` creates the systems of a cluster topology as
+`cephforge provision up --provider ibmc` creates the systems of a cluster topology as
 **IBM Cloud VPC virtual server instances**, registers their DNS A and PTR
-records in IBM Cloud DNS Services and writes a cluster-conf. It is a port
-of the cephci `create_ibmc_ceph_nodes` flow.
+records in IBM Cloud DNS Services and writes a cluster-conf.
 
 ## Configuration overview
 
@@ -12,10 +11,10 @@ guest image with its cloud-init:
 
 | Input | Purpose |
 | --- | --- |
-| `--topology` | Nodes, roles, data disks, optional placement ([`topologies/`](../../topologies/README.md)) |
-| `--credentials` | API key, resource group, DNS service and VPC defaults ([`cred-example.yaml`](cred-example.yaml)) |
-| `-c ibmc_vpc=<name>` | Optional VPC platform file ([`conf/providers/ibmc/<name>.yaml`](../../conf/providers/README.md)) |
-| `--os-conf` | Image, profile, key, security group and cloud-init ([`conf/os/ibmc/`](../../conf/os/README.md)) |
+| `--topology` | Nodes, roles, data disks, optional placement ([topologies](../../topologies/README.md)) |
+| `--credentials` | API key, resource group, DNS service and VPC defaults ([example file](cred-example.yaml)) |
+| `-c ibmc_vpc=<name>` | Optional VPC platform file ([provider configurations](../../conf/providers/README.md)) |
+| `--os-conf` | Image, profile, key, security group and cloud-init ([OS configurations](../../conf/os/README.md)) |
 | `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
 The platform file is optional. Without it, every VPC value comes from the
@@ -24,7 +23,7 @@ value of the credentials file.
 
 ## Credentials (`--credentials`)
 
-Copy [`cred-example.yaml`](cred-example.yaml), fill in the secrets and keep your
+Copy the [example credentials file](cred-example.yaml), fill in the secrets and keep your
 copy outside the repository.
 
 ```yaml
@@ -56,11 +55,11 @@ globals:
 The API key is never logged or shown in error messages. Error messages name the
 missing key, never its value.
 
-## Platform file (`conf/providers/ibmc/<name>.yaml`)
+## Platform file
 
-Describes one VPC; select it with `-c ibmc_vpc=<name>`; the name may contain
+One YAML file per VPC, named `<name>.yaml`, that describes the VPC; select it with `-c ibmc_vpc=<name>`; the name may contain
 letters, digits, `_` and `-`. The files of the test VPCs are in
-[`conf/providers/ibmc/`](../../conf/providers/README.md).
+[provider configurations](../../conf/providers/README.md).
 
 | Key | Required | Description |
 | --- | --- | --- |
@@ -126,7 +125,7 @@ The OS configuration values are fallbacks: the platform file wins.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `ibmc_vpc` | (none) | Basename of `conf/providers/ibmc/<name>.yaml` |
+| `ibmc_vpc` | (none) | Name of a [platform file](#platform-file) |
 | `ibmc_profile` | (none) | Instance profile of every node; wins over node `flavor` |
 | `ibmc_spawn_interval` | `1` | Seconds between the starts of two instance creations (0-3600) |
 | `ibmc_max_workers` | `50` | Instances created concurrently (1-256) |
@@ -154,7 +153,7 @@ deleted. Instances that were created successfully are never deleted either.
 ### 1. API key and resource group
 
 ```bash
-ibmcloud iam api-key-create ceph-deploy        # access-key
+ibmcloud iam api-key-create cephforge        # access-key
 ibmcloud resource groups                       # resource_group_id
 ```
 
@@ -191,7 +190,7 @@ VM configuration.
 ## Example run
 
 ```bash
-uv run ceph-deploy provision up \
+uv run cephforge provision up \
   --provider ibmc \
   --credentials /path/to/ibmc-cred.yaml \
   -c ibmc_vpc=<name> \

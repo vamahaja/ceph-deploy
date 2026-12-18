@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.core.config."""
+"""Tests for cephforge.core.config."""
 
 import stat
 
 import pytest
 import yaml
 
-from ceph_deploy.core import config
-from ceph_deploy.core.exceptions import ValidationError
+from cephforge.core import config
+from cephforge.core.exceptions import ValidationError
 
 PUB_KEY = "ssh-rsa AAAAB3placeholder test@example"
 
@@ -34,7 +34,7 @@ class TestProviderConfDir:
 
     def test_installed_package_uses_packaged_conf(self, tmp_path, monkeypatch):
         """Without a repository ``conf/``, the copy inside the package is used."""
-        package = tmp_path / "site-packages" / "ceph_deploy"
+        package = tmp_path / "site-packages" / "cephforge"
         module = package / "core" / "config.py"
         module.parent.mkdir(parents=True)
         module.touch()

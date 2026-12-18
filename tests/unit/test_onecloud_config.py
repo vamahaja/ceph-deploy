@@ -1,9 +1,9 @@
-"""Tests for ceph_deploy.providers.onecloud.config."""
+"""Tests for cephforge.providers.onecloud.config."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.onecloud.config import (
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.onecloud.config import (
     OnecloudConfig,
     OnecloudCustomConfig,
     parse_id,

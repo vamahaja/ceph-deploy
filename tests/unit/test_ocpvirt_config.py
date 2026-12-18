@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.providers.ocpvirt.config."""
+"""Tests for cephforge.providers.ocpvirt.config."""
 
 import base64
 
 import pytest
 import yaml
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.ocpvirt.config import (
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.ocpvirt.config import (
     OcpVirtConfig,
     OcpVirtCustomConfig,
     normalize_cpu,

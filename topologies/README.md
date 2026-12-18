@@ -1,10 +1,10 @@
 # Cluster topologies
 
-Cluster topology configurations used for testing, passed to `ceph-deploy provision up` with
+Cluster topology configurations used for testing, passed to `cephforge provision up` with
 `--topology`:
 
 ```
-uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
+uv run cephforge provision up --topology topologies/<component>/<file>.yaml \
   --provider <ibmc|ocpvirt|onecloud> --output-cluster-conf <cluster-conf.yaml>
 ```
 
@@ -12,11 +12,11 @@ uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
 
 Cluster topologies are grouped in one directory per component:
 
-| Directory | Contents |
+| Group | Contents |
 | --- | --- |
-| [`minimal/`](minimal/) | Smallest clusters that cover the basic daemons. |
-| [`multisite/`](multisite/) | Several clusters (sites) in one configuration. |
-| [`onecloud/`](onecloud/) | Clusters for OneCloud, from cephci. |
+| [Minimal](minimal/) | Smallest clusters that cover the basic daemons. |
+| [Multisite](multisite/) | Several clusters (sites) in one configuration. |
+| [OneCloud](onecloud/) | Clusters for OneCloud. |
 
 ## Format
 

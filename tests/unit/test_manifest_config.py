@@ -2,15 +2,15 @@
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.manifest.config import (
+from cephforge.core.exceptions import ValidationError
+from cephforge.manifest.config import (
     DEFAULT_REF,
     DEFAULT_URL,
     ManifestConfig,
     load_config,
     parse_config,
 )
-from ceph_deploy.manifest.models import KNOWN_RELEASES
+from cephforge.manifest.models import KNOWN_RELEASES
 
 TOKEN = "s3cr3t-token-value"
 
@@ -101,7 +101,7 @@ def test_load_config_requires_the_given_file(tmp_path):
 
 
 def test_load_config_uses_the_default_file_when_present(tmp_path):
-    path = tmp_path / ".ceph-deploy.yaml"
+    path = tmp_path / ".cephforge.yaml"
     path.write_text("manifest:\n  ref: dev\n", encoding="utf-8")
     assert load_config(default_file=path).ref == "dev"
 

@@ -1,13 +1,13 @@
-"""Tests for ceph_deploy.cli and ceph_deploy.cli.provision.destroy."""
+"""Tests for cephforge.cli and cephforge.cli.provision.destroy."""
 
 import pytest
 import yaml
 
-from ceph_deploy import cli
-from ceph_deploy.cli import exit_codes
-from ceph_deploy.cli.provision import destroy
-from ceph_deploy.core import logger as log
-from ceph_deploy.core.exceptions import ValidationError
+from cephforge import cli
+from cephforge.cli import exit_codes
+from cephforge.cli.provision import destroy
+from cephforge.core import logger as log
+from cephforge.core.exceptions import ValidationError
 
 CLUSTER_CONF = {
     "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]

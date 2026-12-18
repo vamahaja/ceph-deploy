@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.core.logger."""
+"""Tests for cephforge.core.logger."""
 
 import logging
 import stat
@@ -6,8 +6,8 @@ import time
 
 import pytest
 
-from ceph_deploy.core import logger as log
-from ceph_deploy.core.exceptions import LoggerInitializationError, ValidationError
+from cephforge.core import logger as log
+from cephforge.core.exceptions import LoggerInitializationError, ValidationError
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +50,7 @@ def test_create_run_dir_tightens_existing_directory_permissions(tmp_path):
 def test_create_run_dir_default_uses_run_id(tmp_path, monkeypatch):
     monkeypatch.setattr(log.tempfile, "gettempdir", lambda: str(tmp_path))
     run_dir = log.create_run_dir("ABC123")
-    assert run_dir == tmp_path / "ceph-deploy-run-ABC123"
+    assert run_dir == tmp_path / "cephforge-run-ABC123"
     assert run_dir.is_dir()
 
 
@@ -186,8 +186,8 @@ def test_secrets_are_masked_in_tracebacks(tmp_path):
 
 
 def test_get_logger_returns_child():
-    assert log.get_logger("ssh").name == "ceph_deploy.ssh"
-    assert log.get_logger().name == "ceph_deploy"
+    assert log.get_logger("ssh").name == "cephforge.ssh"
+    assert log.get_logger().name == "cephforge"
 
 
 def test_redact_is_fast_on_long_whitespace_runs():

@@ -1,18 +1,18 @@
 # OneCloud (onecloud)
 
-`ceph-deploy provision up --provider onecloud` creates the systems of a cluster topology as
+`cephforge provision up --provider onecloud` creates the systems of a cluster topology as
 **OneCloud virtual machines**: all nodes are deployed as one OneCloud cluster
 (`POST /clusters`), waits until every VM runs and has an address and writes a
-cluster-conf. It is a port of the cephci `create_onecloud_ceph_nodes` flow.
+cluster-conf.
 
 ## Configuration overview
 
 | Input | Purpose |
 | --- | --- |
-| `--topology` | Nodes, roles and data disks ([`topologies/`](../../topologies/README.md)) |
-| `--credentials` | API token, endpoint, SSH keys and deployment defaults ([`cred-example.yaml`](cred-example.yaml)) |
+| `--topology` | Nodes, roles and data disks ([topologies](../../topologies/README.md)) |
+| `--credentials` | API token, endpoint, SSH keys and deployment defaults ([example file](cred-example.yaml)) |
 | `-c onecloud_*=<value>` | Optional per-run overrides of the deployment |
-| `--os-conf` | Site, project, group, VLAN, image and resource profile ([`conf/os/onecloud/`](../../conf/os/README.md)) |
+| `--os-conf` | Site, project, group, VLAN, image and resource profile ([OS configurations](../../conf/os/README.md)) |
 | `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
 OneCloud ignores cloud-init user data, so the OS configurations have no `setup`
@@ -20,7 +20,7 @@ section and a node `cloud-data` is not used.
 
 ## Credentials (`--credentials`)
 
-Copy [`cred-example.yaml`](cred-example.yaml), fill in the secrets and keep your
+Copy the [example credentials file](cred-example.yaml), fill in the secrets and keep your
 copy outside the repository.
 
 ```yaml
@@ -145,7 +145,7 @@ put on a command line or logged. The system `ssh` client is required for this.
 ## Example run
 
 ```bash
-uv run ceph-deploy provision up \
+uv run cephforge provision up \
   --provider onecloud \
   --credentials /path/to/onecloud-cred.yaml \
   -c onecloud_site=POK \
@@ -157,7 +157,7 @@ uv run ceph-deploy provision up \
   --log-dir /path/to/logs
 ```
 
-The 6 node + 2 client topology is `topologies/onecloud/6node-2client-cluster.yaml`.
+The 6 node + 2 client topology is the [OneCloud 6-node topology](../../topologies/onecloud/6node-2client-cluster.yaml).
 
 `--image <image id>` (a positive number) overrides the image of the OS
 configuration.
@@ -165,13 +165,13 @@ configuration.
 ## Failed runs
 
 The VMs that were created are **not** deleted when a run fails or is
-interrupted. Remove them with `ceph-deploy provision destroy` (below) or in the
+interrupted. Remove them with `cephforge provision destroy` (below) or in the
 OneCloud portal (the VM names start with `ci-`).
 
 ## Destroying a cluster
 
 ```
-uv run ceph-deploy provision destroy \
+uv run cephforge provision destroy \
     --topology <topology.yaml> \
     --provider onecloud \
     --env <name> \

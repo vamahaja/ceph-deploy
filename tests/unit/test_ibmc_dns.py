@@ -1,9 +1,9 @@
-"""Tests for ceph_deploy.providers.ibmc.dns (A/PTR records)."""
+"""Tests for cephforge.providers.ibmc.dns (A/PTR records)."""
 
 import pytest
 
-from ceph_deploy.providers.ibmc.api import IbmcApiError, IbmcResourceNotFound
-from ceph_deploy.providers.ibmc.dns import (
+from cephforge.providers.ibmc.api import IbmcApiError, IbmcResourceNotFound
+from cephforge.providers.ibmc.dns import (
     DNS_RETRY_TRIES,
     RECORD_TTL,
     DnsRecords,

@@ -3,8 +3,8 @@
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
-from ceph_deploy.providers.ocpvirt.api import KubeApiError, Poller
-from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
+from cephforge.providers.ocpvirt.api import KubeApiError, Poller
+from cephforge.providers.ocpvirt.config import OcpVirtConfig
 
 PLACEHOLDER_BEARER = "placeholder-bearer-0000"
 FAKE_CLOUD_DATA = "#cloud-config\nssh_authorized_keys:\n  - ssh-ed25519 FAKEKEYDATA\n"

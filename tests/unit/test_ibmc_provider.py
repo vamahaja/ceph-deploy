@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.providers.ibmc.provider (IbmcProvider)."""
+"""Tests for cephforge.providers.ibmc.provider (IbmcProvider)."""
 
 import logging
 import threading
@@ -6,10 +6,10 @@ import threading
 import pytest
 import yaml
 
-from ceph_deploy.core.exceptions import NodeError, ValidationError
-from ceph_deploy.providers.base import SSHSettings
-from ceph_deploy.providers.factory import get_provider
-from ceph_deploy.providers.ibmc import IbmcNode, IbmcProvider
+from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.providers.base import SSHSettings
+from cephforge.providers.factory import get_provider
+from cephforge.providers.ibmc import IbmcNode, IbmcProvider
 from tests.unit.ibmc_fakes import (
     PLACEHOLDER_IAM,
     FakeIbmcApi,
@@ -352,7 +352,7 @@ class TestFailureHandling:
         assert api.instances == {}
 
     def test_node_count_mismatch(self, api, provider, monkeypatch):
-        import ceph_deploy.providers.ibmc.provider as module
+        import cephforge.providers.ibmc.provider as module
 
         monkeypatch.setattr(module, "run_in_batches", lambda *a, **k: None)
         with pytest.raises(NodeError, match="Required number of nodes"):

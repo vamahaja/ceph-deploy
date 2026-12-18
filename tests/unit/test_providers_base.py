@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.providers.base."""
+"""Tests for cephforge.providers.base."""
 
 import logging
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError, ValidationError
-from ceph_deploy.core.models import ClusterNode, RolesContainer
-from ceph_deploy.providers.base import (
+from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.core.models import ClusterNode, RolesContainer
+from cephforge.providers.base import (
     DEFAULT_POST_CREATE_WAIT,
     WIN_ISCSI_ROLE,
     CloudProvider,
@@ -226,7 +226,7 @@ class TestToClusterNodes:
         vm_win = _StubVM(role=RolesContainer([WIN_ISCSI_ROLE]))
         vm_ok = _StubVM(node_id="node2", role=RolesContainer(["mon"]))
 
-        with caplog.at_level(logging.WARNING, logger="ceph_deploy.providers.base"):
+        with caplog.at_level(logging.WARNING, logger="cephforge.providers.base"):
             nodes = to_cluster_nodes({"node1": vm_win, "node2": vm_ok}, _default_ssh_fn)
 
         assert "node1" not in nodes
@@ -238,7 +238,7 @@ class TestToClusterNodes:
     def test_win_iscsi_mixed_roles_not_skipped(self, caplog):
         """A node with win-iscsi-clients PLUS another role is NOT skipped."""
         vm = _StubVM(role=RolesContainer([WIN_ISCSI_ROLE, "mon"]))
-        with caplog.at_level(logging.WARNING, logger="ceph_deploy.providers.base"):
+        with caplog.at_level(logging.WARNING, logger="cephforge.providers.base"):
             nodes = to_cluster_nodes({"node1": vm}, _default_ssh_fn)
         assert "node1" in nodes
         assert not caplog.records

@@ -1,13 +1,13 @@
-"""Tests for ceph_deploy.providers.destroyer."""
+"""Tests for cephforge.providers.destroyer."""
 
 import pytest
 
-from ceph_deploy.core import logger as log
-from ceph_deploy.core.config import PreparedRun, RunInputs
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers import factory
-from ceph_deploy.providers.base import DestroyResult
-from ceph_deploy.providers.destroyer import ClusterDestroyer
+from cephforge.core import logger as log
+from cephforge.core.config import PreparedRun, RunInputs
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers import factory
+from cephforge.providers.base import DestroyResult
+from cephforge.providers.destroyer import ClusterDestroyer
 from tests.unit.provision_fakes import FakeProvider, reset_provider
 
 

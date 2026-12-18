@@ -1,11 +1,10 @@
 # OCP Virtualization (KubeVirt)
 
-`ceph-deploy provision up --provider ocpvirt` creates the systems of a cluster
+`cephforge provision up --provider ocpvirt` creates the systems of a cluster
 topology on **OpenShift Virtualization**, connects to them over SSH and writes a
 cluster-conf. The VMs are
 created through the Kubernetes API (KubeVirt + CDI); the compute sizing uses
-the cluster **VirtualMachineClusterInstancetype** profiles. This guide is based on the
-[cephci](https://github.com/red-hat-storage/cephci/) `ocpvirt/README.md`.
+the cluster **VirtualMachineClusterInstancetype** profiles.
 
 ## Configuration overview
 
@@ -14,18 +13,18 @@ the guest image with its cloud-init:
 
 | Input | Purpose |
 | --- | --- |
-| `--topology` | Nodes, roles and data disks ([`topologies/`](../../topologies/README.md)) |
-| `--credentials` | API authentication only ([`cred-example.yaml`](cred-example.yaml)) |
-| `-c ocpvirt_namespace=<name>` | API server, namespace, storage, network, datasources and root disk size ([`conf/providers/ocpvirt/<name>.yaml`](../../conf/providers/README.md)) |
-| `--os-conf` | OS image alias and cloud-init ([`conf/os/ocpvirt/`](../../conf/os/README.md)) |
+| `--topology` | Nodes, roles and data disks ([topologies](../../topologies/README.md)) |
+| `--credentials` | API authentication only ([example file](cred-example.yaml)) |
+| `-c ocpvirt_namespace=<name>` | API server, namespace, storage, network, datasources and root disk size ([provider configurations](../../conf/providers/README.md)) |
+| `--os-conf` | OS image alias and cloud-init ([OS configurations](../../conf/os/README.md)) |
 | `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
-The value of `ocpvirt_namespace` must match a file under
-`conf/providers/ocpvirt/` (without `.yaml`).
+The value of `ocpvirt_namespace` must match the name of a
+[namespace config](#namespace-config) (the file name without `.yaml`).
 
 ## Credentials (`--credentials`)
 
-Auth-only credential file. Copy [`cred-example.yaml`](cred-example.yaml), fill in
+Auth-only credential file. Copy the [example credentials file](cred-example.yaml), fill in
 the secrets and keep your copy outside the repository; do **not** put cluster settings here.
 
 ```yaml
@@ -43,13 +42,15 @@ globals:
 | `private_key_path` | No | SSH private key used to access the systems as `cephuser`; `--ssh-private-key` overrides it |
 
 The server URL, namespace, storage class and network come from
-`conf/providers/ocpvirt/`, not from this file. Keys of the credentials file
+the namespace config, not from this file. Keys of the credentials file
 override the same keys of the namespace config. The token and the CA are never
 logged or shown in error messages.
 
-## Namespace config (`conf/providers/ocpvirt/<name>.yaml`)
+## Namespace config
 
-Example: `conf/providers/ocpvirt/rdu3_ceph_jenkins.yaml`
+One YAML file per namespace in the
+[provider configurations](../../conf/providers/README.md), named `<name>.yaml`.
+Example: [`rdu3_ceph_jenkins`](../../conf/providers/ocpvirt/rdu3_ceph_jenkins.yaml).
 
 | Key | Required | Description |
 | --- | --- | --- |
@@ -207,7 +208,7 @@ Get from the cluster or tenant admin:
 - the `storage_class` for the PVCs (e.g. `rh-restricted-nfs`)
 - the Multus `network` name (e.g. `ceph-public`)
 
-Create `conf/providers/ocpvirt/<your_tenant>.yaml` (copy an existing RDU3 file and
+Create a namespace config named after your tenant (copy an existing RDU3 one and
 edit it).
 
 ### 4. Datasource URLs
@@ -240,7 +241,7 @@ datasources:
 uv run python - <<'EOF'
 from pathlib import Path
 import yaml
-from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
+from cephforge.providers.ocpvirt.config import OcpVirtConfig
 
 cred = yaml.safe_load(Path("<your credentials file>").read_text())
 cfg = OcpVirtConfig.from_sources(cred, "rdu3_ceph_jenkins")
@@ -253,7 +254,7 @@ EOF
 ## Example run
 
 ```bash
-uv run ceph-deploy provision up \
+uv run cephforge provision up \
   --provider ocpvirt \
   --credentials /path/to/ocpvirt-cred.yaml \
   -c ocpvirt_namespace=rdu3_ceph_jenkins \
@@ -271,7 +272,7 @@ uv run ceph-deploy provision up \
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `ocpvirt_namespace` | (required) | Basename of `conf/providers/ocpvirt/<name>.yaml` |
+| `ocpvirt_namespace` | (required) | Name of a [namespace config](#namespace-config) |
 | `ocpvirt_profile` | `o1.large` | VirtualMachineClusterInstancetype name (omit it when using custom CPU/memory) |
 | `ocpvirt_cpu` | (none) | vCPU cores for the inline sizing; needs `ocpvirt_memory` |
 | `ocpvirt_memory` | (none) | Memory quantity (e.g. `16Gi`); needs `ocpvirt_cpu` |
@@ -288,11 +289,11 @@ DataVolumes whose names start with the `--env` prefix.
 
 ## Existing namespace configs
 
-| File | `-c ocpvirt_namespace=` |
+| Namespace config | `-c ocpvirt_namespace=` |
 | --- | --- |
-| [`rdu3_ceph_jenkins.yaml`](../../conf/providers/ocpvirt/rdu3_ceph_jenkins.yaml) | `rdu3_ceph_jenkins` |
-| [`rdu3_ceph_ci.yaml`](../../conf/providers/ocpvirt/rdu3_ceph_ci.yaml) | `rdu3_ceph_ci` |
-| [`rdu3_ceph_core.yaml`](../../conf/providers/ocpvirt/rdu3_ceph_core.yaml) | `rdu3_ceph_core` |
-| [`rdu3_ceph_perf.yaml`](../../conf/providers/ocpvirt/rdu3_ceph_perf.yaml) | `rdu3_ceph_perf` |
-| [`rdu3_ceph_sys_test.yaml`](../../conf/providers/ocpvirt/rdu3_ceph_sys_test.yaml) | `rdu3_ceph_sys_test` |
-| [`rdu3_ceph_teuthology.yaml`](../../conf/providers/ocpvirt/rdu3_ceph_teuthology.yaml) | `rdu3_ceph_teuthology` |
+| [RDU3 Ceph Jenkins](../../conf/providers/ocpvirt/rdu3_ceph_jenkins.yaml) | `rdu3_ceph_jenkins` |
+| [RDU3 Ceph CI](../../conf/providers/ocpvirt/rdu3_ceph_ci.yaml) | `rdu3_ceph_ci` |
+| [RDU3 Ceph Core](../../conf/providers/ocpvirt/rdu3_ceph_core.yaml) | `rdu3_ceph_core` |
+| [RDU3 Ceph Perf](../../conf/providers/ocpvirt/rdu3_ceph_perf.yaml) | `rdu3_ceph_perf` |
+| [RDU3 Ceph Sys Test](../../conf/providers/ocpvirt/rdu3_ceph_sys_test.yaml) | `rdu3_ceph_sys_test` |
+| [RDU3 Ceph Teuthology](../../conf/providers/ocpvirt/rdu3_ceph_teuthology.yaml) | `rdu3_ceph_teuthology` |

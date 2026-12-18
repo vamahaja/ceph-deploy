@@ -2,7 +2,7 @@
 # daemons) and 2 clients, without data disks. For cephadm deployments that
 # use all-available-devices to deploy the OSDs on the discovered devices.
 # Use with:
-#   ceph-deploy provision up \
+#   cephforge provision up \
 #     --topology topologies/onecloud/6node-2client-cluster.yaml \
 #     --os-conf conf/os/onecloud/<file>.yaml --provider onecloud \
 #     --output-cluster-conf <cluster-conf.yaml> ...

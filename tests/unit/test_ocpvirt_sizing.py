@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.providers.ocpvirt.sizing."""
+"""Tests for cephforge.providers.ocpvirt.sizing."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
-from ceph_deploy.providers.ocpvirt.api import KubeApiError
-from ceph_deploy.providers.ocpvirt.config import OcpVirtCustomConfig
-from ceph_deploy.providers.ocpvirt.quota import QuotaChecker
-from ceph_deploy.providers.ocpvirt.sizing import (
+from cephforge.core.exceptions import NodeError, ProviderError, ValidationError
+from cephforge.providers.ocpvirt.api import KubeApiError
+from cephforge.providers.ocpvirt.config import OcpVirtCustomConfig
+from cephforge.providers.ocpvirt.quota import QuotaChecker
+from cephforge.providers.ocpvirt.sizing import (
     apply_vm_profile,
     list_instancetypes,
     node_entries,

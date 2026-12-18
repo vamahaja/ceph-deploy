@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.core.bootstrap (the ssh subprocess is faked)."""
+"""Tests for cephforge.core.bootstrap (the ssh subprocess is faked)."""
 
 import base64
 import os
@@ -6,9 +6,9 @@ import subprocess
 
 import pytest
 
-from ceph_deploy.core import bootstrap as bs
-from ceph_deploy.core.exceptions import SSHError
-from ceph_deploy.core.models import ClusterNode
+from cephforge.core import bootstrap as bs
+from cephforge.core.exceptions import SSHError
+from cephforge.core.models import ClusterNode
 
 PUB = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItestblob user@host"
 SECRET = "boot-pass-phrase-XYZ"
