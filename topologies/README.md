@@ -1,10 +1,10 @@
 # Cluster topologies
 
-Cluster topology configurations used for testing, passed to `run.py` with
+Cluster topology configurations used for testing, passed to `ceph-deploy provision up` with
 `--topology`:
 
 ```
-uv run python run.py --topology topologies/<component>/<file>.yaml \
+uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
   --provider <ibmc|ocpvirt|onecloud>
 ```
 

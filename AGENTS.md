@@ -10,8 +10,10 @@ This repository contains Ceph cluster deployment scripts used for testing with
 
 ## Project structure
 
-`run.py` is the entry point; the code is in `ceph_deploy/`: `cli/` (the tools;
-`cli/provision.py` provisions clusters), `core/` (exceptions, logger, SSH,
+The `ceph-deploy` command (`[project.scripts]` in `pyproject.toml`) is the
+entry point (`ceph_deploy/cli/__init__.py` dispatches `ceph-deploy <tool> <command>`);
+the code is in `ceph_deploy/`: `cli/` (the tools;
+`cli/provision/` provisions clusters), `core/` (exceptions, logger, SSH,
 models, configuration), `providers/` (`providers/<provider>/` and the
 provisioner) and, later, `ceph/` (Ceph operations). Dependencies only point
 down: `cli` -> `providers` -> `core`. The unit tests are in `tests/unit/`.
@@ -60,7 +62,8 @@ uv run pytest tests
 uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
-uv run python run.py --help
+uv run ceph-deploy --help
+uv run ceph-deploy provision up --help
 uv lock --check
 ```
 

@@ -26,15 +26,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import urlsplit
 
-from ceph_deploy.core.config import load_yaml_mapping
+from ceph_deploy.core.config import load_yaml_mapping, provider_conf_dir
 from ceph_deploy.core.exceptions import ValidationError
 
 logger = logging.getLogger("ceph_deploy.providers.ocpvirt.config")
 
-# conf/providers/ocpvirt next to the package.
-DEFAULT_CONF_DIR = (
-    Path(__file__).resolve().parents[3] / "conf" / "providers" / "ocpvirt"
-)
+# conf/providers/ocpvirt (packaged with the wheel).
+DEFAULT_CONF_DIR = provider_conf_dir("ocpvirt")
 
 DEFAULT_PROFILE = "o1.large"
 DEFAULT_ROOT_DISK_SIZE = "80Gi"

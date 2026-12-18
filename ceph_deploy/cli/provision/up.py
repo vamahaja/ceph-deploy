@@ -1,6 +1,6 @@
-"""Argparse command line parser and entry point of the provisioning tool.
+"""The ``provision up`` command: arguments, validation and the run.
 
-``main()`` exit codes: 0 success, 1 run failure, 2 usage or validation error,
+``run()`` exit codes: 0 success, 1 run failure, 2 usage or validation error,
 130 interrupted (systems that were created are kept). Messages printed to the
 user never contain secrets; details go to the log file.
 """
@@ -9,13 +9,19 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
+from ceph_deploy.cli.exit_codes import (
+    EXIT_FAILURE,
+    EXIT_INTERRUPTED,
+    EXIT_USAGE,
+)
 from ceph_deploy.core.config import (
     RunInputs,
     expand_path,
     parse_custom_config,
     prepare_run,
+    provider_conf_dir,
     resolve_ssh_pub_key_path,
 )
 from ceph_deploy.core.exceptions import CephDeployError, ValidationError
@@ -29,14 +35,7 @@ from ceph_deploy.core.logger import (
 from ceph_deploy.providers.factory import registered_providers
 from ceph_deploy.providers.provisioner import Provisioner
 
-EXIT_OK = 0
-EXIT_FAILURE = 1
-EXIT_USAGE = 2
-EXIT_INTERRUPTED = 130
-
-OCPVIRT_CONF_DIR = (
-    Path(__file__).resolve().parents[2] / "conf" / "providers" / "ocpvirt"
-)
+OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
 
 _NAMESPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 _ENV_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
@@ -53,12 +52,8 @@ def _custom_config_arg(value: str) -> str:
     return value
 
 
-def build_parser() -> argparse.ArgumentParser:
-    """Return the argument parser for run.py."""
-    parser = argparse.ArgumentParser(
-        prog="run.py",
-        description="Provision the systems of Ceph test clusters.",
-    )
+def add_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the arguments of ``provision up`` to ``parser``."""
     required = parser.add_argument_group("required arguments")
     required.add_argument(
         "--topology",
@@ -133,7 +128,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Write logs to the log file only.",
     )
-    return parser
 
 
 def _require_file(path: Any, option: str) -> Path:
@@ -215,13 +209,8 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     )
 
 
-def main(argv: Optional[List[str]] = None) -> int:
-    """Run the tool; returns the exit code (see the module docstring)."""
-    try:
-        args = build_parser().parse_args(argv)
-    except SystemExit as exc:
-        return exc.code if isinstance(exc.code, int) else EXIT_USAGE
-
+def run(args: argparse.Namespace) -> int:
+    """Run ``provision up``; returns the exit code (see the module docstring)."""
     try:
         inputs = validate_inputs(args)
     except ValidationError as exc:

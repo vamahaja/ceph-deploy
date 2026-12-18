@@ -1,13 +1,13 @@
 # Provider configurations
 
 Non-secret settings of the providers, used together with the credentials passed
-to `run.py` with `--credentials` (examples are in [`docs/`](../../docs/README.md)).
+to `ceph-deploy provision up` with `--credentials` (examples are in [`docs/`](../../docs/README.md)).
 The `ocpvirt` and `ibmc` files are the templates used by
 [cephci](https://github.com/red-hat-storage/cephci/) (`conf/ocpvirt/` and
 `conf/ibmc/`), so they hold the real settings of the test clouds:
 
 ```
-uv run python run.py --topology topologies/<component>/<file>.yaml \
+uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
   --provider ocpvirt \
   --os-conf conf/os/ocpvirt/<file>.yaml \
   --credentials <your copy of docs/ocpvirt/cred-example.yaml> \

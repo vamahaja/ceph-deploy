@@ -132,7 +132,7 @@ wheels = [
 [[package]]
 name = "ceph-deploy"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "ibm-cloud-networking-services" },
     { name = "ibm-cloud-sdk-core" },

@@ -1,0 +1,22 @@
+"""The ``provision`` tool: creates the systems of Ceph test clusters."""
+
+import argparse
+
+from ceph_deploy.cli.provision import up
+
+
+def register(tools: "argparse._SubParsersAction") -> None:
+    """Add the ``provision`` tool and its commands to ``tools``."""
+    provision = tools.add_parser(
+        "provision",
+        help="Provision the systems of Ceph test clusters.",
+        description="Provision the systems of Ceph test clusters.",
+    )
+    actions = provision.add_subparsers(dest="action", required=True, metavar="ACTION")
+    up_parser = actions.add_parser(
+        "up",
+        help="Create the systems of the clusters in a cluster topology.",
+        description="Create the systems of the clusters in a cluster topology.",
+    )
+    up.add_arguments(up_parser)
+    up_parser.set_defaults(func=up.run)

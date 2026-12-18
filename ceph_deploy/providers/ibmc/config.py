@@ -28,12 +28,12 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 
-from ceph_deploy.core.config import load_yaml_mapping
+from ceph_deploy.core.config import load_yaml_mapping, provider_conf_dir
 from ceph_deploy.core.exceptions import ValidationError
 
 logger = logging.getLogger("ceph_deploy.providers.ibmc.config")
 
-DEFAULT_CONF_DIR = Path(__file__).resolve().parents[3] / "conf" / "providers" / "ibmc"
+DEFAULT_CONF_DIR = provider_conf_dir("ibmc")
 DEFAULT_DNS_SERVICE_URL = "https://api.dns-svcs.cloud.ibm.com/v1"
 
 CREDENTIALS_SECTION = "ibm-credentials"

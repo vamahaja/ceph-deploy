@@ -1,6 +1,6 @@
 # IBM Cloud VPC (ibmc)
 
-`run.py --provider ibmc` creates the systems of a cluster topology as
+`ceph-deploy provision up --provider ibmc` creates the systems of a cluster topology as
 **IBM Cloud VPC virtual server instances**, registers their DNS A and PTR
 records in IBM Cloud DNS Services and writes a cephci cluster-conf. It is a port
 of the cephci `create_ibmc_ceph_nodes` flow.
@@ -188,7 +188,7 @@ VM configuration.
 ## Example run
 
 ```bash
-uv run python run.py \
+uv run ceph-deploy provision up \
   --provider ibmc \
   --credentials /path/to/ibmc-cred.yaml \
   -c ibmc_vpc=<name> \

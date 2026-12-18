@@ -1,6 +1,6 @@
 # OCP Virtualization (KubeVirt)
 
-`run.py --provider ocpvirt` creates the systems of a cluster topology on
+`ceph-deploy provision up --provider ocpvirt` creates the systems of a cluster topology on
 **OpenShift Virtualization** and connects to them over SSH. The VMs are
 created through the Kubernetes API (KubeVirt + CDI); the compute sizing uses
 the cluster **VirtualMachineClusterInstancetype** profiles. This guide is based on the
@@ -251,7 +251,7 @@ EOF
 ## Example run
 
 ```bash
-uv run python run.py \
+uv run ceph-deploy provision up \
   --provider ocpvirt \
   --credentials /path/to/ocpvirt-cred.yaml \
   -c ocpvirt_namespace=rdu3_ceph_jenkins \
