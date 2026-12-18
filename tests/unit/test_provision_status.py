@@ -131,6 +131,12 @@ class TestClusterStatus:
         key = conf["globals"][0]["ceph-cluster"]["nodes"][0]["root_private_key"]
         assert key == str(tmp_path / "mykey")
 
+    def test_use_ipv6_reaches_the_nodes(self, tmp_path):
+        s = make_status(tmp_path, use_ipv6=True)
+        assert s.run() == 0
+        assert s.clusters[0].use_ipv6 is True
+        assert all(node.use_ipv6 for node in s.clusters[0].nodes)
+
     def test_bootstrap_nodes_use_the_regular_users(self, tmp_path):
         FakeProvider.ssh = SSHSettings(
             username="onecloud-user",

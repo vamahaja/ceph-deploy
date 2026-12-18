@@ -175,6 +175,10 @@ class TestValidateInputs:
         assert inputs.credentials == files["cred"]
         assert inputs.custom_config == {"ocpvirt_namespace": "ns-one"}
 
+    def test_use_ipv6_default_and_value(self, tmp_path, files):
+        assert self.validate(tmp_path, files).use_ipv6 is False
+        assert self.validate(tmp_path, files, "-c", "use_ipv6=yes").use_ipv6 is True
+
     def test_output_dir_need_not_exist(self, tmp_path, files):
         assert not (tmp_path / "out").exists()
         self.validate(tmp_path, files)

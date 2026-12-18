@@ -117,6 +117,7 @@ class ClusterStatus:
             nodes = to_cluster_nodes(
                 vms,
                 provider.ssh_settings,
+                use_ipv6=self.inputs.use_ipv6,
                 ssh_private_key_override=str(override) if override else None,
                 strict_host_key_checking=self.inputs.strict_host_key_checking,
             )
@@ -124,7 +125,9 @@ class ClusterStatus:
                 if node.bootstrap_key_path:
                     node.username = CEPH_USER
                     node.root_username = ROOT_USER
-            self.clusters.append(Cluster(name, nodes.values()))
+            self.clusters.append(
+                Cluster(name, nodes.values(), use_ipv6=self.inputs.use_ipv6)
+            )
 
         nodes = [node for cluster in self.clusters for node in cluster]
         run_on_nodes(nodes, self._connect_node, "SSH connect")

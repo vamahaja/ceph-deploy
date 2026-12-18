@@ -21,6 +21,7 @@ SUPPORTED_CLOUDS = ("ibmc", "onecloud", "ocpvirt")
 
 _CUSTOM_CONFIG_RE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*)=(.*)$", re.DOTALL)
 _NODE_KEY_RE = re.compile(r"^node\d+$")
+_TRUE_VALUES = ("true", "1", "yes")
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class RunInputs:
     ssh_private_key: Optional[Path] = None
     ssh_pub_key: Optional[Path] = None
     custom_config: Dict[str, str] = field(default_factory=dict)
+    use_ipv6: bool = False
     strict_host_key_checking: bool = False
 
     @property
@@ -100,6 +102,11 @@ def parse_custom_config(items: Optional[List[str]]) -> Dict[str, str]:
             )
         result[match.group(1)] = match.group(2)
     return result
+
+
+def resolve_use_ipv6(custom_config: Mapping[str, str]) -> bool:
+    """Return True when ``--custom-config use_ipv6=true|1|yes`` was given."""
+    return str(custom_config.get("use_ipv6", "")).lower() in _TRUE_VALUES
 
 
 def load_yaml_file(path: Any, label: str = "file") -> Any:

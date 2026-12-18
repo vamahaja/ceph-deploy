@@ -15,6 +15,16 @@ def _conf(**cluster):
     return {"globals": [{"ceph-cluster": {"name": "ceph", **cluster}}]}
 
 
+class TestResolveUseIpv6:
+    @pytest.mark.parametrize("value", ["true", "TRUE", "1", "yes"])
+    def test_true_values(self, value):
+        assert config.resolve_use_ipv6({"use_ipv6": value}) is True
+
+    @pytest.mark.parametrize("custom", [{}, {"use_ipv6": "false"}, {"use_ipv6": "0"}])
+    def test_false_values(self, custom):
+        assert config.resolve_use_ipv6(custom) is False
+
+
 class TestProviderConfDir:
     @pytest.mark.parametrize("provider", ["ocpvirt", "ibmc"])
     def test_checkout_uses_repository_conf(self, provider):

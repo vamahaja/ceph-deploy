@@ -180,10 +180,11 @@ class Provisioner:
         nodes = to_cluster_nodes(
             vms,
             provider.ssh_settings,
+            use_ipv6=self.inputs.use_ipv6,
             ssh_private_key_override=str(override) if override else None,
             strict_host_key_checking=self.inputs.strict_host_key_checking,
         )
-        return Cluster(name, nodes.values())
+        return Cluster(name, nodes.values(), use_ipv6=self.inputs.use_ipv6)
 
     def _connect_node(self, node: ClusterNode) -> None:
         """Connect as cephuser and root and adopt the hostname the node reports.
