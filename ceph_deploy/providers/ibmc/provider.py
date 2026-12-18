@@ -24,10 +24,10 @@ from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 from ceph_deploy.core.config import load_yaml_mapping
 from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
-from ceph_deploy.providers.base import CloudProvider, SSHSettings
-from ceph_deploy.providers.common import retry, run_in_batches
+from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
+from ceph_deploy.providers.common import retry, run_in_batches, sanitize_hostname_part
 from ceph_deploy.providers.factory import register_provider
-from ceph_deploy.providers.ibmc.api import IbmcApi, Waiter
+from ceph_deploy.providers.ibmc.api import IbmcApi, IbmcApiError, Waiter
 from ceph_deploy.providers.ibmc.config import IbmcConfig
 from ceph_deploy.providers.ibmc.dns import DnsRecords
 from ceph_deploy.providers.ibmc.lookup import ResourceResolver
@@ -231,6 +231,113 @@ class IbmcProvider(CloudProvider):
 
         logger.info("Done creating IBM Cloud nodes")
         return {spec.node_key: created[spec.node_key] for spec in specs}
+
+    def destroy_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        dry_run: bool = False,
+    ) -> DestroyResult:
+        """Destroy or preview destruction of all resources for one cluster."""
+        ceph_cluster = cluster_section(cluster_conf)
+        config = self._resolve_config(custom_config)
+        api = self._api or IbmcApi.from_config(config, sleep_fn=self._sleep)
+        waiter = self._waiter or Waiter(sleep_fn=self._sleep)
+        dns = DnsRecords(
+            api, config.dns_zone_name, config.dns_svc_id, sleep_fn=self._sleep
+        )
+        resolver = ResourceResolver(api, config.vpc_name)
+        vpc_id = resolver.vpc_id()
+
+        cluster_name = sanitize_hostname_part(ceph_cluster.get("name") or "ceph")
+        if instances_name:
+            env_name = sanitize_hostname_part(instances_name)
+            prefix = f"{cluster_name}-{env_name}-"
+        else:
+            prefix = f"{cluster_name}-"
+
+        # List all instances in the VPC and match prefix
+        all_instances = api.list_instances(vpc_id=vpc_id)
+        matching_instances = [
+            inst
+            for inst in all_instances
+            if (inst.get("name") or "").startswith(prefix)
+            and (
+                not inst.get("vpc")
+                or inst.get("vpc", {}).get("id") == vpc_id
+                or inst.get("vpc", {}).get("name") == config.vpc_name
+            )
+        ]
+        matching_instances.sort(key=lambda item: item.get("name", ""))
+
+        instance_names = [
+            inst["name"] for inst in matching_instances if inst.get("name")
+        ]
+        dns_records_set = set()
+
+        # Check DNS records for each instance name
+        for inst_name in instance_names:
+            try:
+                zone_id = dns.zone_id()
+                record = dns._first(zone_id, inst_name, "A")
+                if record:
+                    dns_records_set.add(inst_name)
+            except Exception:
+                logger.debug(
+                    "Could not query DNS record for %s", inst_name, exc_info=True
+                )
+
+        sorted_vms = sorted(instance_names)
+        sorted_dns = sorted(dns_records_set)
+
+        if dry_run:
+            logger.info(
+                "Dry run: found %d instance(s), %d DNS record(s)",
+                len(sorted_vms),
+                len(sorted_dns),
+            )
+            return DestroyResult(vms=sorted_vms, dns_records=sorted_dns)
+
+        logger.info(
+            "Destroying %d instance(s) and associated DNS records",
+            len(sorted_vms),
+        )
+
+        # 1. Remove DNS records
+        for inst_name in sorted_vms:
+            try:
+                dns.remove_node_records(inst_name)
+            except Exception:
+                logger.warning("Could not remove DNS records for %s", inst_name)
+                logger.debug("DNS removal failure", exc_info=True)
+
+        # 2. Delete instances
+        for inst in matching_instances:
+            inst_id = str(inst.get("id", ""))
+            name = inst.get("name", inst_id)
+            try:
+                api.delete_instance(inst_id)
+            except IbmcApiError as exc:
+                if exc.status != 404:
+                    raise NodeError(f"Failed to remove {name}.") from exc
+
+        # 3. Wait for instances to disappear
+        for inst in matching_instances:
+            inst_id = str(inst.get("id", ""))
+            name = inst.get("name", inst_id)
+
+            def gone(_attempt: int) -> bool:
+                try:
+                    return api.get_instance(inst_id) is None
+                except IbmcApiError:
+                    return False
+
+            if not waiter.wait(gone, 600):
+                raise NodeError(f"Failed to remove {name}.")
+
+        logger.info("Done destroying IBM Cloud VPC instances")
+        return DestroyResult(vms=sorted_vms, dns_records=sorted_dns)
 
     @staticmethod
     def _preflight(specs: Any, resolver: ResourceResolver, dns: DnsRecords) -> None:

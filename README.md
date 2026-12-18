@@ -60,7 +60,21 @@ After the systems are created the tool waits 15 seconds, then connects as
 hostname each system reports.
 
 Systems that were created are NOT deleted when a run fails or is interrupted;
-the summary and the log file list them so they can be removed manually.
+the summary and the log file list them so they can be removed manually or via `ceph-deploy provision destroy`.
+
+`ceph-deploy provision destroy` tears down and deletes the cloud resources (VirtualMachines, DataVolumes, secrets on OCP Virt; instances, DNS records on IBM Cloud) created for a given topology and environment prefix:
+
+```
+uv run ceph-deploy provision destroy \
+    --topology <topology.yaml> \
+    --provider <ocpvirt|ibmc> \
+    --env <name> \
+    --credentials <credentials.yaml> \
+    -c <ocpvirt_namespace=namespace|ibmc_vpc=vpc-name> \
+    [--dry-run]
+```
+
+Use `--dry-run` to discover and preview matching resources without deleting them.
 
 | Code | Meaning |
 | --- | --- |
@@ -126,6 +140,7 @@ uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
 uv run ceph-deploy provision up --help
+uv run ceph-deploy provision destroy --help
 uv run ceph-deploy manifest list --help
 uv lock --check
 ```

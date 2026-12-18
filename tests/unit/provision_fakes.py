@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 from ceph_deploy.core.exceptions import NodeError, SSHError
 from ceph_deploy.core.models import ClusterNode, RolesContainer
-from ceph_deploy.providers.base import CloudProvider, SSHSettings
+from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
 
 KEY_PATH = "/keys/id_test"
 
@@ -81,6 +81,19 @@ class FakeProvider(CloudProvider):
             self.vms.append(vm)
             vms[vm.id] = vm
         return vms
+
+    def destroy_nodes(self, cluster_conf, instances_name, custom_config, dry_run=False):
+        name = cluster_conf.get("name", "ceph")
+        self.calls.append(
+            {
+                "cluster": name,
+                "cluster_conf": cluster_conf,
+                "instances_name": instances_name,
+                "custom_config": custom_config,
+                "dry_run": dry_run,
+            }
+        )
+        return DestroyResult()
 
     def ssh_settings(self, vm_node):
         return self.ssh

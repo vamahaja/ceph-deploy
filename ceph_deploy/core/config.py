@@ -29,9 +29,9 @@ class RunInputs:
 
     provider: str
     topology: Path
-    os_conf: Path
     env: str
     credentials: Path
+    os_conf: Optional[Path] = None
     ssh_private_key: Optional[Path] = None
     ssh_pub_key: Optional[Path] = None
     custom_config: Dict[str, str] = field(default_factory=dict)
@@ -46,7 +46,7 @@ class RunInputs:
         return self.topology
 
     @property
-    def vm_conf(self) -> Path:
+    def vm_conf(self) -> Optional[Path]:
         return self.os_conf
 
     @property
@@ -544,3 +544,23 @@ def prepare_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
 
     prepare_vm_confs(topology, os_conf, ssh_pub_key, run_dir)
     return PreparedRun(topology, os_conf, credentials, ssh_pub_key)
+
+
+def prepare_destroy_run(inputs: RunInputs, run_dir: Path) -> PreparedRun:
+    """Load the YAML inputs and validate the topology for cluster destruction."""
+    logger = get_logger("cli")
+    topology = load_yaml_mapping(inputs.topology, "--topology")
+    validate_conf(topology)
+    credentials = load_yaml_mapping(inputs.credentials, "--credentials")
+    logger.info(
+        "Provider: %s, topology: %s, env: %s",
+        inputs.provider,
+        inputs.topology,
+        inputs.env,
+    )
+    return PreparedRun(
+        topology=topology,
+        os_conf={},
+        credentials=credentials,
+        ssh_pub_key=None,
+    )
