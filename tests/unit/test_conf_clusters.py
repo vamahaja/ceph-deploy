@@ -29,6 +29,7 @@ def test_clusters_are_found():
     names = {_id(path) for path in CLUSTERS}
     assert "minimal/4node-3mon-2osd-1client.yaml" in names
     assert "multisite/2x4node-3mon-2osd-1rgw.yaml" in names
+    assert "onecloud/6node-2client-cluster.yaml" in names
 
 
 @pytest.mark.parametrize("path", CLUSTERS, ids=_id)

@@ -157,6 +157,8 @@ uv run ceph-deploy provision up \
   --log-dir /path/to/logs
 ```
 
+The 6 node + 2 client topology is `topologies/onecloud/6node-2client-cluster.yaml`.
+
 ## Failed runs
 
 The VMs that were created are **not** deleted when a run fails or is

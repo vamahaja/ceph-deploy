@@ -16,6 +16,7 @@ Cluster topologies are grouped in one directory per component:
 | --- | --- |
 | [`minimal/`](minimal/) | Smallest clusters that cover the basic daemons. |
 | [`multisite/`](multisite/) | Several clusters (sites) in one configuration. |
+| [`onecloud/`](onecloud/) | Clusters for OneCloud, from cephci. |
 
 ## Format
 
@@ -46,6 +47,7 @@ globals:
 | --- | --- | --- |
 | [`minimal/4node-3mon-2osd-1client.yaml`](minimal/4node-3mon-2osd-1client.yaml) | 4 | node1 `_admin`, `installer`, `mon`, `mgr`; node2 `mon`, `mgr`, `osd` (3 x 20 GB); node3 `mon`, `osd` (3 x 20 GB); node4 `client` |
 | [`multisite/2x4node-3mon-2osd-1rgw.yaml`](multisite/2x4node-3mon-2osd-1rgw.yaml) | 2 sites x 4 | Sites `ceph-pri` and `ceph-sec`, each: node1 `_admin`, `installer`, `mon`, `mgr`; node2 `mon`, `mgr`, `osd` (3 x 20 GB); node3 `mon`, `osd` (3 x 20 GB); node4 `rgw` |
+| [`onecloud/6node-2client-cluster.yaml`](onecloud/6node-2client-cluster.yaml) | 8 | node1 `_admin`, `installer`, `mon`, `mgr`, monitoring (`alertmanager`, `grafana`, `prometheus`); node2 `mon`, `mgr`, `mds`, `nfs`, `rgw`; node3 `mon`, `mgr`, `mds`, `rgw`; node4 `mon`, `mds`, `rgw`; node5 `mds`, `rgw`; node6 `mds`, `nfs`, `rgw`; node7, node8 `client`. No data disks (OSDs use all available devices) |
 
 ## Adding a cluster
 
