@@ -73,12 +73,40 @@ Each run has a run directory (`<tmp>/ceph-deploy-run-<run id>` or `--log-dir`,
 mode 0700) holding the log file (mode 0600). Secrets are masked in the log.
 Use `--log-level` and `--disable-console-log` to control the logging.
 
+### Manifest
+
+`ceph-deploy manifest list` reads the build details (Ceph version, RPM
+repositories and container images) that CephCI uses from the
+[qe-ceph-manifest](https://github.com/ibmstorage/qe-ceph-manifest) repository
+and prints them as JSON (default) or YAML. It only reads.
+
+```
+uv run ceph-deploy manifest list --flavor community
+uv run ceph-deploy manifest list --flavor community --release squid
+uv run ceph-deploy manifest list --flavor community --release squid --build latest
+```
+
+- `--flavor <community|redhat|ibm>` is required. `--release`, `--build` (`latest`
+  means `nightly`, `sanity` means `stable`), `--os` (for example `rhel-9`) and
+  `--datacenter` narrow the result.
+- `--output <json|yaml>` selects the format; `--summary` leaves out the
+  repositories and images.
+- `--config <file>` (or `~/.ceph-deploy.yaml`) changes the manifest repository
+  and its authentication; the token is read from the environment variable named
+  by `manifest.token_env`. See [`docs/manifest/`](docs/manifest/README.md) and
+  [`config-example.yaml`](docs/manifest/config-example.yaml).
+
+Exit codes: 0 success (also when nothing matches, the output is `[]`), 1
+download or manifest failure, 2 usage or validation error.
+
 ## Documentation
 
 - [`docs/`](docs/README.md): guides per provider, e.g.
   [`docs/ocpvirt/`](docs/ocpvirt/README.md) (credentials, namespace configs,
-  sizing, quota checks) and [`docs/ibmc/`](docs/ibmc/README.md) (credentials,
-  VPC platform files, placement, DNS).
+  sizing, quota checks), [`docs/ibmc/`](docs/ibmc/README.md) (credentials,
+  VPC platform files, placement, DNS) and
+  [`docs/manifest/`](docs/manifest/README.md) (manifest format, filters and
+  configuration).
 - [`topologies/`](topologies/README.md): cluster topology definitions
   (`--topology`).
 - [`conf/os/`](conf/os/README.md): OS configurations (`--os-conf`).
@@ -98,6 +126,7 @@ uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
 uv run ceph-deploy provision up --help
+uv run ceph-deploy manifest list --help
 uv lock --check
 ```
 

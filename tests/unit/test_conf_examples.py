@@ -11,6 +11,7 @@ from ceph_deploy import cli
 from ceph_deploy.cli.provision import up
 from ceph_deploy.core import config
 from ceph_deploy.core import logger as log
+from ceph_deploy.manifest import config as manifest_config
 from ceph_deploy.providers.factory import get_provider
 from ceph_deploy.providers.ibmc import plan as ibmc_plan
 from ceph_deploy.providers.ibmc.config import IbmcConfig, IbmcPlatform
@@ -25,6 +26,7 @@ OS_CONF_DIR = CONF / "os"
 TOPOLOGIES_DIR = ROOT / "topologies"
 PROVIDERS_DIR = CONF / "providers"
 TOPOLOGY = TOPOLOGIES_DIR / "minimal" / "4node-3mon-2osd-1client.yaml"
+MANIFEST_CONFIG = DOCS / "manifest" / "config-example.yaml"
 OCPVIRT_CRED = DOCS / "ocpvirt" / "cred-example.yaml"
 IBMC_CRED = DOCS / "ibmc" / "cred-example.yaml"
 OCPVIRT_NAMESPACE_DIR = PROVIDERS_DIR / "ocpvirt"
@@ -72,6 +74,7 @@ def test_example_files_are_found():
     names = {rel(path) for path in EXAMPLE_FILES}
     assert "docs/ocpvirt/cred-example.yaml" in names
     assert "docs/ibmc/cred-example.yaml" in names
+    assert "docs/manifest/config-example.yaml" in names
 
 
 def namespace_id(path):
@@ -214,6 +217,20 @@ def test_namespaces_are_found():
         "rdu3_ceph_sys_test",
         "rdu3_ceph_teuthology",
     }
+
+
+def test_manifest_config_example_is_valid(monkeypatch):
+    monkeypatch.setenv("QE_CEPH_MANIFEST_TOKEN", "placeholder")
+    cfg = manifest_config.load_config(MANIFEST_CONFIG)
+    assert cfg.url.startswith("https://") and cfg.ref == "main"
+    assert cfg.token == "placeholder"
+    assert set(cfg.releases) == {"community", "redhat", "ibm"}
+
+
+def test_manifest_config_example_never_holds_a_token():
+    data = load(MANIFEST_CONFIG)["manifest"]
+    assert "token" not in data
+    assert data["token_env"].isupper()
 
 
 def test_credential_example_needs_real_values():

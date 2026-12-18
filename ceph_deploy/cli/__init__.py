@@ -3,7 +3,7 @@
 import argparse
 from typing import List, Optional
 
-from ceph_deploy.cli import provision
+from ceph_deploy.cli import manifest, provision
 from ceph_deploy.cli.exit_codes import EXIT_USAGE
 
 
@@ -15,6 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     tools = parser.add_subparsers(dest="tool", required=True, metavar="TOOL")
     provision.register(tools)
+    manifest.register(tools)
     return parser
 
 

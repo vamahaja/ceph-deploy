@@ -1,7 +1,8 @@
 # Documentation
 
 Guides for provisioning Ceph test clusters with `ceph-deploy provision up`, one directory per
-provider. The guides explain how to create the inputs of a run; the
+provider, and for reading builds with `ceph-deploy manifest list`. The provider guides
+explain how to create the inputs of a run; the
 configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](../conf/).
 
 ## Layout
@@ -10,6 +11,7 @@ configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](.
 | --- | --- |
 | [`ibmc/`](ibmc/README.md) | IBM Cloud VPC: credentials, VPC platform files, placement and DNS. |
 | [`ocpvirt/`](ocpvirt/README.md) | OCP Virtualization: credentials, namespace configs, sizing and quota checks. |
+| [`manifest/`](manifest/README.md) | `ceph-deploy manifest list`: the qe-ceph-manifest format, filters, and the configuration of the manifest repository and its authentication. |
 
 ## Related configurations
 
@@ -21,9 +23,10 @@ configurations themselves are in [`topologies/`](../topologies/) and [`conf/`](.
 
 ## Adding a guide
 
-- Create a directory named after the provider (as used by `--provider`) with a
-  `README.md`, and add a row to the layout table.
-- Keep credential examples next to the guide, named `cred-example.yaml`, with
-  placeholders only; never commit secrets, keys or real hostnames.
+- Create a directory named after the provider (as used by `--provider`) or the
+  tool with a `README.md`, and add a row to the layout table.
+- Keep credential or configuration examples next to the guide (`cred-example.yaml`,
+  `config-example.yaml`), with placeholders only; never commit secrets, keys or real
+  hostnames.
   `tests/unit/test_conf_examples.py` validates the examples and scans every YAML
   file below this directory for secrets and real hosts.
