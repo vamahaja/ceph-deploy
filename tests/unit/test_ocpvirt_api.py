@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.providers.ocpvirt.api (mocked kubernetes clients)."""
+"""Tests for cephforge.providers.ocpvirt.api (mocked kubernetes clients)."""
 
 import logging
 from unittest import mock
 
 import pytest
 
-from ceph_deploy.providers.ocpvirt import api as api_module
-from ceph_deploy.providers.ocpvirt.api import (
+from cephforge.providers.ocpvirt import api as api_module
+from cephforge.providers.ocpvirt.api import (
     REQUEST_TIMEOUT,
     KubeApi,
     KubeApiError,
@@ -101,7 +101,7 @@ class TestCalls:
     def test_details_only_at_debug(self, caplog):
         api, custom, _core = _api()
         custom.create_namespaced_custom_object.side_effect = _HttpError(403)
-        with caplog.at_level(logging.INFO, logger="ceph_deploy"):
+        with caplog.at_level(logging.INFO, logger="cephforge"):
             with pytest.raises(KubeApiError):
                 api.create_object("g", "v", "p", "ns", {})
         assert "BODY-WITH-SECRET" not in caplog.text

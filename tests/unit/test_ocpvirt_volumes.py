@@ -1,11 +1,11 @@
-"""Tests for ceph_deploy.providers.ocpvirt.volumes."""
+"""Tests for cephforge.providers.ocpvirt.volumes."""
 
 import logging
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError
-from ceph_deploy.providers.ocpvirt.volumes import (
+from cephforge.core.exceptions import NodeError
+from cephforge.providers.ocpvirt.volumes import (
     PRECREATED_LABEL,
     DataVolumeManager,
 )

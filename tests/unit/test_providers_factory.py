@@ -1,19 +1,19 @@
-"""Tests for ceph_deploy.providers.factory."""
+"""Tests for cephforge.providers.factory."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import UnsupportedCloudError
-from ceph_deploy.providers.base import CloudProvider, SSHSettings
-from ceph_deploy.providers.factory import (
+from cephforge.core.exceptions import UnsupportedCloudError
+from cephforge.providers.base import CloudProvider, SSHSettings
+from cephforge.providers.factory import (
     _REGISTRY,
     get_provider,
     register_provider,
     registered_clouds,
     registered_providers,
 )
-from ceph_deploy.providers.ibmc import IbmcProvider
-from ceph_deploy.providers.ocpvirt import OcpVirtProvider
-from ceph_deploy.providers.onecloud import OnecloudProvider
+from cephforge.providers.ibmc import IbmcProvider
+from cephforge.providers.ocpvirt import OcpVirtProvider
+from cephforge.providers.onecloud import OnecloudProvider
 
 
 class TestRegisteredClouds:
@@ -58,13 +58,9 @@ class TestGetProvider:
         with pytest.raises(UnsupportedCloudError, match="aws"):
             get_provider("aws")
 
-    def test_aws_message_mentions_cephci(self):
-        with pytest.raises(UnsupportedCloudError) as exc_info:
+    def test_aws_message_says_dropped(self):
+        with pytest.raises(UnsupportedCloudError, match="dropped"):
             get_provider("aws")
-        assert (
-            "cephci" in str(exc_info.value).lower()
-            or "dropped" in str(exc_info.value).lower()
-        )
 
     def test_error_message_lists_supported_clouds(self):
         with pytest.raises(UnsupportedCloudError) as exc_info:

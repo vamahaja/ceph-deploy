@@ -1,14 +1,14 @@
-"""Tests for ceph_deploy.cli.manifest: parser, the three examples and the output."""
+"""Tests for cephforge.cli.manifest: parser, the three examples and the output."""
 
 import json
 
 import pytest
 import yaml
 
-from ceph_deploy import cli
-from ceph_deploy.cli import exit_codes
-from ceph_deploy.core import logger as log
-from ceph_deploy.manifest import client
+from cephforge import cli
+from cephforge.cli import exit_codes
+from cephforge.core import logger as log
+from cephforge.manifest import client
 
 TOKEN = "s3cr3t-token-value"
 
@@ -252,7 +252,7 @@ def test_missing_config_file_is_a_usage_error(tmp_path, capsys):
 
 
 def test_default_config_file_in_home_is_used(tmp_path, capsys):
-    (tmp_path / ".ceph-deploy.yaml").write_text("manifest:\n  ref: dev\n")
+    (tmp_path / ".cephforge.yaml").write_text("manifest:\n  ref: dev\n")
     run_cli(["--flavor", "community", "--release", "squid"], capsys)
     assert "/dev/ceph/squid.yaml" in FakeRequests.calls[0][0]
 

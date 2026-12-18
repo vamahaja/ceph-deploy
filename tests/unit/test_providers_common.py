@@ -1,11 +1,11 @@
-"""Tests for ceph_deploy.providers.common."""
+"""Tests for cephforge.providers.common."""
 
 import time
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError
-from ceph_deploy.providers.common import (
+from cephforge.core.exceptions import NodeError
+from cephforge.providers.common import (
     generate_node_name,
     retry,
     run_in_batches,
@@ -53,7 +53,7 @@ class TestGenerateNodeName:
     def test_long_name_logs_warning(self, caplog):
         import logging
 
-        with caplog.at_level(logging.WARNING, logger="ceph_deploy.providers.common"):
+        with caplog.at_level(logging.WARNING, logger="cephforge.providers.common"):
             name = generate_node_name("a" * 20, "b" * 20, "c" * 10, "node1", ["mon"])
         assert len(name) > 48
         assert any(

@@ -2,18 +2,18 @@
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError, ValidationError
-from ceph_deploy.providers.common import (
+from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.providers.common import (
     generate_node_name,
     parse_node_name,
     pick_run_nodes,
     select_run,
 )
-from ceph_deploy.providers.ibmc.provider import IbmcProvider
-from ceph_deploy.providers.ocpvirt.node import VM_PLURAL
-from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
-from ceph_deploy.providers.onecloud import OnecloudProvider
-from ceph_deploy.providers.onecloud.plan import cluster_run_id
+from cephforge.providers.ibmc.provider import IbmcProvider
+from cephforge.providers.ocpvirt.node import VM_PLURAL
+from cephforge.providers.ocpvirt.provider import OcpVirtProvider
+from cephforge.providers.onecloud import OnecloudProvider
+from cephforge.providers.onecloud.plan import cluster_run_id
 from tests.unit.ibmc_fakes import (
     FakeIbmcApi,
     make_cloud_cred,

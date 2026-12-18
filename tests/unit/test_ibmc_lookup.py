@@ -1,10 +1,10 @@
-"""Tests for ceph_deploy.providers.ibmc.lookup (name -> resource lookups)."""
+"""Tests for cephforge.providers.ibmc.lookup (name -> resource lookups)."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.ibmc.api import IbmcResourceNotFound
-from ceph_deploy.providers.ibmc.lookup import ResourceResolver
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.ibmc.api import IbmcResourceNotFound
+from cephforge.providers.ibmc.lookup import ResourceResolver
 from tests.unit.ibmc_fakes import VPC_NAME, FakeIbmcApi
 
 

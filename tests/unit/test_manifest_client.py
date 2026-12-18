@@ -5,9 +5,9 @@ import logging
 import pytest
 import requests
 
-from ceph_deploy.core.exceptions import ManifestError
-from ceph_deploy.manifest.client import fetch_manifest, manifest_url, parse_records
-from ceph_deploy.manifest.config import ManifestConfig
+from cephforge.core.exceptions import ManifestError
+from cephforge.manifest.client import fetch_manifest, manifest_url, parse_records
+from cephforge.manifest.config import ManifestConfig
 
 TOKEN = "s3cr3t-token-value"
 

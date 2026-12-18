@@ -1,12 +1,11 @@
 # OS configurations
 
 OS configurations describing the instances to create on a provider, passed to
-`ceph-deploy provision up` with `--os-conf`. They are the inventories used by
-[cephci](https://github.com/red-hat-storage/cephci/) (`conf/inventory/`), so
-they hold the real images, ids and settings of the test clouds:
+`cephforge provision up` with `--os-conf`. They hold the real images, ids and
+settings of the test clouds:
 
 ```
-uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
+uv run cephforge provision up --topology topologies/<component>/<file>.yaml \
   --provider <ibmc|ocpvirt|onecloud> \
   --os-conf conf/os/<provider>/<file>.yaml
 ```
@@ -15,11 +14,11 @@ uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
 
 OS configurations are grouped in one directory per provider:
 
-| Directory | Contents |
+| Provider | Contents |
 | --- | --- |
-| [`ibmc/`](ibmc/) | IBM Cloud VPC OS configurations. |
-| [`ocpvirt/`](ocpvirt/) | OCP Virtualization OS configurations. |
-| [`onecloud/`](onecloud/) | OneCloud OS configurations. |
+| [IBM Cloud VPC](ibmc/) | IBM Cloud VPC OS configurations. |
+| [OCP Virtualization](ocpvirt/) | OCP Virtualization OS configurations. |
+| [OneCloud](onecloud/) | OneCloud OS configurations. |
 
 ## Format
 
@@ -60,10 +59,9 @@ instance:
 
 ## Adding an OS configuration
 
-- Copy the matching inventory from cephci into the directory of its provider,
-  creating a new directory (and a row in the layout table) for a new provider.
-- Keep the cephci file name without the cloud prefix, e.g. `ibm-rhel-9.6.yaml`
-  becomes `ibmc/rhel-9.6.yaml`.
+- Add the file to the directory of its provider, creating a new directory (and
+  a row in the layout table) for a new provider.
+- Name the file after the OS, without the cloud prefix, e.g. `ibmc/rhel-9.6.yaml`.
 - Only RHEL 9 and RHEL 10 OS configurations are kept.
 - Only public SSH keys belong in an OS configuration; never commit private keys,
   passwords or tokens.

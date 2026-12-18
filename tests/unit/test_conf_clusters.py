@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ceph_deploy import cli
-from ceph_deploy.cli import exit_codes
-from ceph_deploy.cli.provision import up
-from ceph_deploy.core import config, logger
+from cephforge import cli
+from cephforge.cli import exit_codes
+from cephforge.cli.provision import up
+from cephforge.core import config, logger
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROOT = REPO_ROOT / "topologies"

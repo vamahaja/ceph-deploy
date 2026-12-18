@@ -1,17 +1,17 @@
-"""Tests for ceph_deploy.providers.ocpvirt.provider."""
+"""Tests for cephforge.providers.ocpvirt.provider."""
 
 import logging
 
 import pytest
 import yaml
 
-from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
-from ceph_deploy.providers import ocpvirt as ocpvirt_pkg
-from ceph_deploy.providers.base import CloudProvider, SSHSettings, to_cluster_nodes
-from ceph_deploy.providers.factory import get_provider, registered_providers
-from ceph_deploy.providers.ocpvirt import OcpVirtNode, OcpVirtProvider
-from ceph_deploy.providers.ocpvirt import provider as provider_mod
-from ceph_deploy.providers.ocpvirt.volumes import PRECREATED_LABEL
+from cephforge.core.exceptions import NodeError, ProviderError, ValidationError
+from cephforge.providers import ocpvirt as ocpvirt_pkg
+from cephforge.providers.base import CloudProvider, SSHSettings, to_cluster_nodes
+from cephforge.providers.factory import get_provider, registered_providers
+from cephforge.providers.ocpvirt import OcpVirtNode, OcpVirtProvider
+from cephforge.providers.ocpvirt import provider as provider_mod
+from cephforge.providers.ocpvirt.volumes import PRECREATED_LABEL
 from tests.unit.ocpvirt_fakes import (
     FAKE_CLOUD_DATA,
     PLACEHOLDER_BEARER,

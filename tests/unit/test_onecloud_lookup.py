@@ -1,10 +1,10 @@
-"""Tests for ceph_deploy.providers.onecloud.lookup."""
+"""Tests for cephforge.providers.onecloud.lookup."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.onecloud import lookup
-from ceph_deploy.providers.onecloud.api import OnecloudApiError
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.onecloud import lookup
+from cephforge.providers.onecloud.api import OnecloudApiError
 from tests.unit.onecloud_fakes import FakeOnecloudApi, image
 
 

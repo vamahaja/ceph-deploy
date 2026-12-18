@@ -1,13 +1,11 @@
 # Provider configurations
 
 Non-secret settings of the providers, used together with the credentials passed
-to `ceph-deploy provision up` with `--credentials` (examples are in [`docs/`](../../docs/README.md)).
-The `ocpvirt` and `ibmc` files are the templates used by
-[cephci](https://github.com/red-hat-storage/cephci/) (`conf/ocpvirt/` and
-`conf/ibmc/`), so they hold the real settings of the test clouds:
+to `cephforge provision up` with `--credentials` (examples are in the [guides](../../docs/README.md)).
+The `ocpvirt` and `ibmc` files hold the real settings of the test clouds:
 
 ```
-uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
+uv run cephforge provision up --topology topologies/<component>/<file>.yaml \
   --provider ocpvirt \
   --os-conf conf/os/ocpvirt/<file>.yaml \
   --output-cluster-conf <cluster-conf.yaml> \
@@ -16,20 +14,20 @@ uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
   -c ocpvirt_namespace=<file name without .yaml>
 ```
 
-See the guides [`docs/ocpvirt/`](../../docs/ocpvirt/README.md) and
-[`docs/ibmc/`](../../docs/ibmc/README.md) for how to create these
+See the [OCP Virtualization](../../docs/ocpvirt/README.md) and
+[IBM Cloud VPC](../../docs/ibmc/README.md) guides for how to create these
 configurations. OneCloud has no cloud configuration files: its site, project
 and image come from the OS configuration, see
-[`docs/onecloud/`](../../docs/onecloud/README.md).
+the [OneCloud guide](../../docs/onecloud/README.md).
 
 ## Layout
 
 Provider configurations are grouped in one directory per provider:
 
-| Directory | Contents |
+| Provider | Contents |
 | --- | --- |
-| [`ibmc/`](ibmc/) | IBM Cloud VPC platform files (`vpc-*.yaml`, `ci-vpc-01.yaml`), selected with `-c ibmc_vpc=<name>`. |
-| [`ocpvirt/`](ocpvirt/) | OCP Virtualization namespace configurations. |
+| [IBM Cloud VPC](ibmc/) | IBM Cloud VPC platform files (`vpc-*.yaml`, `ci-vpc-01.yaml`), selected with `-c ibmc_vpc=<name>`. |
+| [OCP Virtualization](ocpvirt/) | OCP Virtualization namespace configurations. |
 
 ## Format
 
@@ -79,7 +77,7 @@ profile: bx2-2x8
 - One datacenter is picked per run; `networks` holds the subnet of each.
 - `subnet_catalog` and `zone_aliases` place nodes with a `location`, see
   `vpc-scale-tokyo.yaml`.
-- Every key is optional; see [`docs/ibmc/`](../../docs/ibmc/README.md).
+- Every key is optional; see the [IBM Cloud VPC guide](../../docs/ibmc/README.md).
 
 ## Available provider configurations
 
@@ -102,9 +100,9 @@ profile: bx2-2x8
 
 ## Adding a provider configuration
 
-- Copy the matching template from cephci into the directory of its provider,
-  creating a new directory (and a row in the layout table) for a new provider.
-- Keep the cephci file name.
+- Add the file to the directory of its provider, creating a new directory (and
+  a row in the layout table) for a new provider.
+- Name the file after the namespace or VPC it configures.
 - Only the datasources used by the OS configurations in `conf/os/<provider>/` are
   kept.
 - Never commit tokens, keys or passwords; they belong in the credentials file.

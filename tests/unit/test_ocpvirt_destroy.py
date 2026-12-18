@@ -2,12 +2,12 @@
 
 import pytest
 
-from ceph_deploy.providers.ocpvirt.node import VM_PLURAL
-from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
-from ceph_deploy.providers.ocpvirt.resources import (
+from cephforge.providers.ocpvirt.node import VM_PLURAL
+from cephforge.providers.ocpvirt.provider import OcpVirtProvider
+from cephforge.providers.ocpvirt.resources import (
     cloudinit_secret_name,
 )
-from ceph_deploy.providers.ocpvirt.volumes import DATAVOLUME_PLURAL
+from cephforge.providers.ocpvirt.volumes import DATAVOLUME_PLURAL
 from tests.unit.ocpvirt_fakes import FakeKubeApi, make_config, make_poller
 
 

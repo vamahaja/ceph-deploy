@@ -1,16 +1,16 @@
-"""Tests for ceph_deploy.providers.onecloud.provider (OnecloudProvider)."""
+"""Tests for cephforge.providers.onecloud.provider (OnecloudProvider)."""
 
 import logging
 
 import pytest
 import yaml
 
-from ceph_deploy.core.exceptions import NodeError, ValidationError
-from ceph_deploy.providers.base import SSHSettings
-from ceph_deploy.providers.factory import get_provider
-from ceph_deploy.providers.onecloud import OnecloudNode, OnecloudProvider
-from ceph_deploy.providers.onecloud import provider as provider_mod
-from ceph_deploy.providers.onecloud.api import OnecloudApiError
+from cephforge.core.exceptions import NodeError, ValidationError
+from cephforge.providers.base import SSHSettings
+from cephforge.providers.factory import get_provider
+from cephforge.providers.onecloud import OnecloudNode, OnecloudProvider
+from cephforge.providers.onecloud import provider as provider_mod
+from cephforge.providers.onecloud.api import OnecloudApiError
 from tests.unit.onecloud_fakes import (
     PLACEHOLDER_TOKEN,
     FakeOnecloudApi,

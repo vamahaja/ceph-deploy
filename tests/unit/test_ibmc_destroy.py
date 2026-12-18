@@ -2,7 +2,7 @@
 
 import pytest
 
-from ceph_deploy.providers.ibmc.provider import IbmcProvider
+from cephforge.providers.ibmc.provider import IbmcProvider
 from tests.unit.ibmc_fakes import (
     FakeIbmcApi,
     make_cloud_cred,

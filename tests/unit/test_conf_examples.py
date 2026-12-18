@@ -7,19 +7,19 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 
-from ceph_deploy import cli
-from ceph_deploy.cli.provision import up
-from ceph_deploy.core import config
-from ceph_deploy.core import logger as log
-from ceph_deploy.manifest import config as manifest_config
-from ceph_deploy.providers.factory import get_provider
-from ceph_deploy.providers.ibmc import plan as ibmc_plan
-from ceph_deploy.providers.ibmc.config import IbmcConfig, IbmcPlatform
-from ceph_deploy.providers.ocpvirt import sizing as ocpvirt_sizing
-from ceph_deploy.providers.ocpvirt.config import OcpVirtConfig
-from ceph_deploy.providers.ocpvirt.provider import OcpVirtProvider
-from ceph_deploy.providers.onecloud import plan as onecloud_plan
-from ceph_deploy.providers.onecloud.config import OnecloudConfig
+from cephforge import cli
+from cephforge.cli.provision import up
+from cephforge.core import config
+from cephforge.core import logger as log
+from cephforge.manifest import config as manifest_config
+from cephforge.providers.factory import get_provider
+from cephforge.providers.ibmc import plan as ibmc_plan
+from cephforge.providers.ibmc.config import IbmcConfig, IbmcPlatform
+from cephforge.providers.ocpvirt import sizing as ocpvirt_sizing
+from cephforge.providers.ocpvirt.config import OcpVirtConfig
+from cephforge.providers.ocpvirt.provider import OcpVirtProvider
+from cephforge.providers.onecloud import plan as onecloud_plan
+from cephforge.providers.onecloud.config import OnecloudConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 CONF = ROOT / "conf"

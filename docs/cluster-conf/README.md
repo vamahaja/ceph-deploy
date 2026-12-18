@@ -1,9 +1,9 @@
 # Cluster conf
 
-`ceph-deploy provision up --output-cluster-conf <path>` writes the provisioned
-systems to a cluster-conf YAML file. [`cluster-conf-example.yaml`](cluster-conf-example.yaml)
-is a sample of the file for
-[`topologies/minimal/4node-3mon-2osd-1client.yaml`](../../topologies/minimal/4node-3mon-2osd-1client.yaml).
+`cephforge provision up --output-cluster-conf <path>` writes the provisioned
+systems to a cluster-conf YAML file. [This example file](cluster-conf-example.yaml)
+shows the file for
+the [minimal 4-node topology](../../topologies/minimal/4node-3mon-2osd-1client.yaml).
 
 ## Format
 
@@ -32,49 +32,49 @@ repository.
 Check the options:
 
 ```bash
-uv run ceph-deploy provision up --help
+uv run cephforge provision up --help
 ```
 
 Provision the systems and write the cluster conf. OCP Virt:
 
 ```bash
-uv run ceph-deploy provision up \
+uv run cephforge provision up \
   --provider ocpvirt \
-  --credentials ~/ceph-deploy/ocpvirt-cred.yaml \
+  --credentials ~/cephforge/ocpvirt-cred.yaml \
   -c ocpvirt_namespace=rdu3_ceph_jenkins \
   --env my-run \
   --os-conf conf/os/ocpvirt/rhel-9-latest.yaml \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
-  --output-cluster-conf ~/ceph-deploy/my-run-cluster-conf.yaml \
+  --output-cluster-conf ~/cephforge/my-run-cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_ceph \
-  --log-dir ~/ceph-deploy/logs
+  --log-dir ~/cephforge/logs
 ```
 
 IBM Cloud VPC:
 
 ```bash
-uv run ceph-deploy provision up \
+uv run cephforge provision up \
   --provider ibmc \
-  --credentials ~/ceph-deploy/ibmc-cred.yaml \
+  --credentials ~/cephforge/ibmc-cred.yaml \
   -c ibmc_vpc=vpc-cephci \
   --env my-run \
   --os-conf conf/os/ibmc/rhel-9-latest.yaml \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
-  --output-cluster-conf ~/ceph-deploy/my-run-cluster-conf.yaml \
+  --output-cluster-conf ~/cephforge/my-run-cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_ceph
 ```
 
 OneCloud:
 
 ```bash
-uv run ceph-deploy provision up \
+uv run cephforge provision up \
   --provider onecloud \
-  --credentials ~/ceph-deploy/onecloud-cred.yaml \
+  --credentials ~/cephforge/onecloud-cred.yaml \
   -c onecloud_site=<site> \
   --env my-run \
   --os-conf conf/os/onecloud/rhel-9.8-server-x86_64-medium.yaml \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
-  --output-cluster-conf ~/ceph-deploy/my-run-cluster-conf.yaml \
+  --output-cluster-conf ~/cephforge/my-run-cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_onecloud
 ```
 
@@ -82,9 +82,9 @@ Check the result:
 
 ```bash
 echo $?                                          # 0 when the run succeeded
-ls -l ~/ceph-deploy/my-run-cluster-conf.yaml     # mode -rw-------
+ls -l ~/cephforge/my-run-cluster-conf.yaml     # mode -rw-------
 python3 -c "import yaml, sys; print(yaml.safe_load(open(sys.argv[1]))['globals'][0]['ceph-cluster']['name'])" \
-  ~/ceph-deploy/my-run-cluster-conf.yaml
+  ~/cephforge/my-run-cluster-conf.yaml
 ```
 
 Log in to a node (the `ip` and `root_private_key` values are in the file):
@@ -100,13 +100,13 @@ systems by name and changes nothing. Pass `--run-id` (printed in the summary
 of `up`) when the systems of several runs exist for the same topology and env:
 
 ```bash
-uv run ceph-deploy provision status \
+uv run cephforge provision status \
   --provider ocpvirt \
-  --credentials ~/ceph-deploy/ocpvirt-cred.yaml \
+  --credentials ~/cephforge/ocpvirt-cred.yaml \
   -c ocpvirt_namespace=rdu3_ceph_jenkins \
   --env my-run \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
-  --output-cluster-conf ~/ceph-deploy/my-run-cluster-conf.yaml \
+  --output-cluster-conf ~/cephforge/my-run-cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_ceph \
   [--run-id <id>]
 ```
@@ -118,9 +118,9 @@ Remove the systems when they are no longer needed. Preview first with
 `--dry-run`:
 
 ```bash
-uv run ceph-deploy provision destroy \
+uv run cephforge provision destroy \
   --provider ocpvirt \
-  --credentials ~/ceph-deploy/ocpvirt-cred.yaml \
+  --credentials ~/cephforge/ocpvirt-cred.yaml \
   -c ocpvirt_namespace=rdu3_ceph_jenkins \
   --env my-run \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \

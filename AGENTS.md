@@ -4,33 +4,44 @@ Guidance for AI coding agents working in this repository.
 
 ## Project overview
 
-This repository contains Ceph cluster deployment scripts used for testing with
-[red-hat-storage/cephci](https://github.com/red-hat-storage/cephci/). See
-[`README.md`](README.md) for details.
+This repository contains cephforge, a command-line toolkit for forging Ceph
+test environments (provisioning, build lookup and, later, tests). See
+the [README](README.md) for details.
 
 ## Project structure
 
-The `ceph-deploy` command (`[project.scripts]` in `pyproject.toml`) is the
-entry point (`ceph_deploy/cli/__init__.py` dispatches `ceph-deploy <tool> <command>`);
-the code is in `ceph_deploy/`: `cli/` (the tools;
-`cli/provision/` provisions clusters, `cli/manifest/` lists builds), `core/`
-(exceptions, logger, SSH, models, configuration), `providers/`
-(`providers/<provider>/` and the provisioner), `manifest/` (read-only access
-to the qe-ceph-manifest repository) and, later, `ceph/` (Ceph operations).
-Dependencies only point down: `cli` -> `providers` -> `core` and
-`cli` -> `manifest` -> `core`. The unit tests are in `tests/unit/`.
-Cluster
-topologies are in `topologies/`, platform and OS configurations are in `conf/`
-(`os/`, `providers/`), and the guides with their placeholder-only credential
-and configuration examples are in `docs/<provider>/` and `docs/manifest/`.
-When a file under `topologies/`, `conf/` or
-`docs/` changes, `tests/unit/test_conf_examples.py` must still pass: it loads each
-file through the real validation code.
+- **Entry point**: The `cephforge` command (`[project.scripts]` in
+  `pyproject.toml`) is handled by `cephforge/cli/__init__.py`, which
+  dispatches `cephforge <tool> <command>`.
+- **Code layout (`cephforge/`)**:
+  - `cli/`: CLI tools (`cli/provision/` provisions clusters, `cli/manifest/`
+    lists builds).
+  - `core/`: Shared foundations (exceptions, logger, SSH, models, configuration).
+  - `providers/`: Provider implementations (`providers/<provider>/` and the
+    provisioner).
+  - `manifest/`: Read-only access to the `qe-ceph-manifest` repository.
+  - `ceph/`: Ceph operations (planned).
+- **Dependencies**: Dependencies only point down:
+  - `cli` -> `providers` -> `core`
+  - `cli` -> `manifest` -> `core`
+- **Tests & Configurations**:
+  - `tests/unit/`: Unit test suite.
+  - `topologies/`: Cluster topologies.
+  - `conf/`: Platform and OS configurations (`os/`, `providers/`).
+  - `docs/`: Guides with placeholder-only credential and configuration
+    examples (`docs/<provider>/`, `docs/manifest/`).
+- **Validation rule**: When a file under `topologies/`, `conf/` or `docs/`
+  changes, `tests/unit/test_conf_examples.py` must still pass (it loads each
+  file through the real validation code).
 
 ## Guidelines
 
 - Keep changes minimal and focused on the requested task.
 - Follow the existing style and conventions of the files you edit.
+- When implementing new features, check the [cephci
+  repository](https://github.com/red-hat-storage/cephci/) for existing
+  reference code and adapt it into the cephforge framework format and
+  conventions.
 - Do not commit secrets, credentials, private keys, or `.env` files. Use
   environment variables or a secrets manager. The only exception is the public
   SSH keys of the CI users in `conf/os/`.
@@ -41,13 +52,6 @@ file through the real validation code.
 - Validate inputs and avoid logging sensitive data.
 - Update `README.md` (and the guides in `docs/`) when adding or changing
   scripts or their usage.
-
-## Commits
-
-- Keep the commit subject under 79 characters.
-- Keep the description short, with each line under 79 characters.
-- Sign off every commit (`git commit -s`) so it carries a `Signed-off-by`
-  line.
 
 ## Validation
 
@@ -65,13 +69,20 @@ uv run pytest tests
 uv run ruff check
 uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
-uv run ceph-deploy --help
-uv run ceph-deploy provision up --help
-uv run ceph-deploy provision destroy --help
-uv run ceph-deploy provision status --help
-uv run ceph-deploy manifest list --help
+uv run cephforge --help
+uv run cephforge provision up --help
+uv run cephforge provision destroy --help
+uv run cephforge provision status --help
+uv run cephforge manifest list --help
 uv lock --check
 ```
 
 Pin new dependencies to verified latest stable versions in `pyproject.toml`
 and refresh the lock with `uv lock`.
+
+## Commits
+
+- Keep the commit subject under 79 characters.
+- Keep the description short, with each line under 79 characters.
+- Sign off every commit (`git commit -s`) so it carries a `Signed-off-by`
+  line.

@@ -1,11 +1,11 @@
-"""Tests for ceph_deploy.providers.onecloud.node."""
+"""Tests for cephforge.providers.onecloud.node."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import NodeError
-from ceph_deploy.core.models import RolesContainer
-from ceph_deploy.providers.onecloud.api import OnecloudApiError
-from ceph_deploy.providers.onecloud.node import OnecloudNode, extra_disk_sizes
+from cephforge.core.exceptions import NodeError
+from cephforge.core.models import RolesContainer
+from cephforge.providers.onecloud.api import OnecloudApiError
+from cephforge.providers.onecloud.node import OnecloudNode, extra_disk_sizes
 from tests.unit.onecloud_fakes import FakeOnecloudApi
 
 

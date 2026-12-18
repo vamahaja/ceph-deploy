@@ -1,12 +1,12 @@
-"""Tests for ceph_deploy.core.models."""
+"""Tests for cephforge.core.models."""
 
 import os
 
 import pytest
 
-from ceph_deploy.core import models
-from ceph_deploy.core.exceptions import NodeError, SSHError, ValidationError
-from ceph_deploy.core.models import Cluster, ClusterNode, RolesContainer
+from cephforge.core import models
+from cephforge.core.exceptions import NodeError, SSHError, ValidationError
+from cephforge.core.models import Cluster, ClusterNode, RolesContainer
 
 
 def make_node(**overrides):

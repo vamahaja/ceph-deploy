@@ -1,4 +1,4 @@
-"""Tests for ceph_deploy.providers.ibmc.api (mocked SDK, no network)."""
+"""Tests for cephforge.providers.ibmc.api (mocked SDK, no network)."""
 
 import logging
 from unittest.mock import MagicMock, call, patch
@@ -7,9 +7,9 @@ import pytest
 from ibm_cloud_sdk_core.api_exception import ApiException
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
-from ceph_deploy.core.exceptions import ProviderError
-from ceph_deploy.providers.ibmc import api as api_module
-from ceph_deploy.providers.ibmc.api import (
+from cephforge.core.exceptions import ProviderError
+from cephforge.providers.ibmc import api as api_module
+from cephforge.providers.ibmc.api import (
     CONNECT_TIMEOUT,
     POOL_SIZE,
     RATE_LIMIT_MAX_WAIT,

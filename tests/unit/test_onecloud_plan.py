@@ -1,10 +1,10 @@
-"""Tests for ceph_deploy.providers.onecloud.plan."""
+"""Tests for cephforge.providers.onecloud.plan."""
 
 import pytest
 
-from ceph_deploy.core.exceptions import ValidationError
-from ceph_deploy.providers.onecloud import plan
-from ceph_deploy.providers.onecloud.config import OnecloudConfig
+from cephforge.core.exceptions import ValidationError
+from cephforge.providers.onecloud import plan
+from cephforge.providers.onecloud.config import OnecloudConfig
 from tests.unit.onecloud_fakes import make_cloud_cred, make_cluster, make_vm_conf
 
 

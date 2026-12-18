@@ -2,10 +2,10 @@
 
 import pytest
 
-from ceph_deploy.core.exceptions import ManifestError, ValidationError
-from ceph_deploy.manifest import ManifestConfig, list_builds
-from ceph_deploy.manifest.filters import filter_records, narrow, release_sort_key
-from ceph_deploy.manifest.models import BuildRecord, build_sort_key
+from cephforge.core.exceptions import ManifestError, ValidationError
+from cephforge.manifest import ManifestConfig, list_builds
+from cephforge.manifest.filters import filter_records, narrow, release_sort_key
+from cephforge.manifest.models import BuildRecord, build_sort_key
 
 
 def record(build, release="8.1", flavor="redhat", repositories=None, repo_ids=None):

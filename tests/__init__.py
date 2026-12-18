@@ -1,1 +1,1 @@
-"""Tests for ceph_deploy."""
+"""Tests for cephforge."""
