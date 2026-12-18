@@ -32,3 +32,7 @@ class NodeError(CephDeployError):
 
 class SSHError(NodeError):
     """An SSH connection or remote command failed."""
+
+
+class ManifestError(CephDeployError):
+    """A manifest file could not be downloaded or is not usable."""

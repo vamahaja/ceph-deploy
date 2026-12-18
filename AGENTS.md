@@ -13,14 +13,17 @@ This repository contains Ceph cluster deployment scripts used for testing with
 The `ceph-deploy` command (`[project.scripts]` in `pyproject.toml`) is the
 entry point (`ceph_deploy/cli/__init__.py` dispatches `ceph-deploy <tool> <command>`);
 the code is in `ceph_deploy/`: `cli/` (the tools;
-`cli/provision/` provisions clusters), `core/` (exceptions, logger, SSH,
-models, configuration), `providers/` (`providers/<provider>/` and the
-provisioner) and, later, `ceph/` (Ceph operations). Dependencies only point
-down: `cli` -> `providers` -> `core`. The unit tests are in `tests/unit/`.
+`cli/provision/` provisions clusters, `cli/manifest/` lists builds), `core/`
+(exceptions, logger, SSH, models, configuration), `providers/`
+(`providers/<provider>/` and the provisioner), `manifest/` (read-only access
+to the qe-ceph-manifest repository) and, later, `ceph/` (Ceph operations).
+Dependencies only point down: `cli` -> `providers` -> `core` and
+`cli` -> `manifest` -> `core`. The unit tests are in `tests/unit/`.
 Cluster
 topologies are in `topologies/`, platform and OS configurations are in `conf/`
 (`os/`, `providers/`), and the guides with their placeholder-only credential
-examples are in `docs/<provider>/`. When a file under `topologies/`, `conf/` or
+and configuration examples are in `docs/<provider>/` and `docs/manifest/`.
+When a file under `topologies/`, `conf/` or
 `docs/` changes, `tests/unit/test_conf_examples.py` must still pass: it loads each
 file through the real validation code.
 
@@ -64,6 +67,7 @@ uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
 uv run ceph-deploy --help
 uv run ceph-deploy provision up --help
+uv run ceph-deploy manifest list --help
 uv lock --check
 ```
 
