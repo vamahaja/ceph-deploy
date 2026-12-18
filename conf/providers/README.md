@@ -10,6 +10,7 @@ The `ocpvirt` and `ibmc` files are the templates used by
 uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
   --provider ocpvirt \
   --os-conf conf/os/ocpvirt/<file>.yaml \
+  --output-cluster-conf <cluster-conf.yaml> \
   --credentials <your copy of docs/ocpvirt/cred-example.yaml> \
   --env <name> \
   -c ocpvirt_namespace=<file name without .yaml>

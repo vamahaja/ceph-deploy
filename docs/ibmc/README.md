@@ -2,7 +2,7 @@
 
 `ceph-deploy provision up --provider ibmc` creates the systems of a cluster topology as
 **IBM Cloud VPC virtual server instances**, registers their DNS A and PTR
-records in IBM Cloud DNS Services and writes a cephci cluster-conf. It is a port
+records in IBM Cloud DNS Services and writes a cluster-conf. It is a port
 of the cephci `create_ibmc_ceph_nodes` flow.
 
 ## Configuration overview
@@ -16,6 +16,7 @@ guest image with its cloud-init:
 | `--credentials` | API key, resource group, DNS service and VPC defaults ([`cred-example.yaml`](cred-example.yaml)) |
 | `-c ibmc_vpc=<name>` | Optional VPC platform file ([`conf/providers/ibmc/<name>.yaml`](../../conf/providers/README.md)) |
 | `--os-conf` | Image, profile, key, security group and cloud-init ([`conf/os/ibmc/`](../../conf/os/README.md)) |
+| `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
 The platform file is optional. Without it, every VPC value comes from the
 credentials file and the OS configuration. A platform value wins over the same
@@ -142,6 +143,8 @@ The OS configuration values are fallbacks: the platform file wins.
    retried.
 4. Creates the DNS A and PTR records of every node.
 5. Compares the number of created nodes with the cluster layout.
+6. Connects to the nodes, reads the data disks of the nodes that expect volumes
+   and writes the cluster conf to `--output-cluster-conf`.
 
 A name that already exists is an error; pre-existing resources are never
 deleted. Instances that were created successfully are never deleted either.
@@ -195,7 +198,7 @@ uv run ceph-deploy provision up \
   --env my-run \
   --os-conf conf/os/ibmc/rhel-9-latest.yaml \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
-  --store-file /path/to/cluster-conf.yaml \
+  --output-cluster-conf /path/to/cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_ceph \
   --log-dir /path/to/logs
 ```

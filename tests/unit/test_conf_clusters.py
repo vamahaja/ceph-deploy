@@ -66,6 +66,8 @@ def test_cli_accepts_the_cluster(path, cloud, tmp_path, monkeypatch):
         "up",
         "--topology",
         str(path),
+        "--output-cluster-conf",
+        str(tmp_path / "cluster-conf.yaml"),
         "--provider",
         cloud,
         "--os-conf",

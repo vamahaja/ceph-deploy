@@ -68,6 +68,7 @@ uv run yamllint -d relaxed --no-warnings .
 uv run ceph-deploy --help
 uv run ceph-deploy provision up --help
 uv run ceph-deploy provision destroy --help
+uv run ceph-deploy provision status --help
 uv run ceph-deploy manifest list --help
 uv lock --check
 ```

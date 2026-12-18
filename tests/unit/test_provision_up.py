@@ -11,6 +11,9 @@ from ceph_deploy.cli import exit_codes
 from ceph_deploy.cli.provision import up
 from ceph_deploy.core import logger as log
 from ceph_deploy.core.exceptions import NodeError, ValidationError
+from ceph_deploy.providers import factory
+from ceph_deploy.providers.provisioner import Provisioner as RealProvisioner
+from tests.unit.provision_fakes import KEY_PATH, FakeProvider, FakeSSH, reset_provider
 
 CLUSTER_CONF = {
     "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
@@ -70,6 +73,8 @@ def _argv(tmp_path, files, *extra, namespace=True):
         str(files["conf"]),
         "--provider",
         "ocpvirt",
+        "--output-cluster-conf",
+        str(tmp_path / "out" / "cluster.yaml"),
         "--os-conf",
         str(files["os_conf"]),
         "--env",
@@ -112,6 +117,7 @@ class TestParser:
         [
             "--topology",
             "--provider",
+            "--output-cluster-conf",
             "--os-conf",
             "--env",
             "--credentials",
@@ -160,17 +166,59 @@ class TestValidateInputs:
         return up.validate_inputs(cli.build_parser().parse_args(argv))
 
     def test_valid_inputs(self, tmp_path, files):
-        inputs = self.validate(tmp_path, files, "-c", "use_ipv6=true")
+        inputs = self.validate(tmp_path, files)
 
         assert inputs.provider == "ocpvirt"
         assert inputs.env == "my-vms"
         assert inputs.topology == files["conf"]
         assert inputs.os_conf == files["os_conf"]
         assert inputs.credentials == files["cred"]
-        assert inputs.custom_config == {
-            "ocpvirt_namespace": "ns-one",
-            "use_ipv6": "true",
-        }
+        assert inputs.custom_config == {"ocpvirt_namespace": "ns-one"}
+
+    def test_output_dir_need_not_exist(self, tmp_path, files):
+        assert not (tmp_path / "out").exists()
+        self.validate(tmp_path, files)
+        assert not (tmp_path / "out").exists()
+
+    @pytest.mark.parametrize(
+        ("target", "option"),
+        [
+            ("conf", "--topology"),
+            ("os_conf", "--os-conf"),
+            ("cred", "--credentials"),
+        ],
+    )
+    def test_output_cluster_conf_same_as_an_input(
+        self, tmp_path, files, target, option
+    ):
+        argv = _replace(
+            _argv(tmp_path, files), "--output-cluster-conf", str(files[target])
+        )
+        with pytest.raises(ValidationError, match=f"same file as {option}"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+
+    def test_output_cluster_conf_same_as_an_input_symlink(self, tmp_path, files):
+        link = tmp_path / "link.yaml"
+        link.symlink_to(files["conf"])
+        argv = _replace(_argv(tmp_path, files), "--output-cluster-conf", str(link))
+        with pytest.raises(ValidationError, match="same file as --topology"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+
+    def test_output_cluster_conf_is_directory(self, tmp_path, files):
+        argv = _replace(_argv(tmp_path, files), "--output-cluster-conf", str(tmp_path))
+        with pytest.raises(ValidationError, match="not a directory"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+
+    def test_output_dir_not_writable(self, tmp_path, files, monkeypatch):
+        monkeypatch.setattr(up.os, "access", lambda *a, **k: False)
+        with pytest.raises(ValidationError, match="not writable"):
+            self.validate(tmp_path, files)
+
+    def test_output_dir_under_a_file(self, tmp_path, files):
+        target = files["cred"] / "sub" / "out.yaml"
+        argv = _replace(_argv(tmp_path, files), "--output-cluster-conf", str(target))
+        with pytest.raises(ValidationError, match="not writable"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
 
     @pytest.mark.parametrize("option", ["--topology", "--os-conf", "--credentials"])
     def test_missing_input_file(self, tmp_path, files, option):
@@ -282,6 +330,93 @@ class TestSshOptions:
         assert stat.S_IMODE(Path(copy).stat().st_mode) == 0o600
         assert self.PUB_KEY in Path(copy).read_text()
         assert self.PUB_KEY not in cluster_vm_conf.read_text()
+
+
+class TestEndToEnd:
+    """main() with the real Provisioner, a fake provider and fake SSH."""
+
+    @pytest.fixture
+    def e2e(self, monkeypatch):
+        reset_provider(
+            layout={
+                "ceph": [
+                    {
+                        "node_id": "node1",
+                        "ip_address": "10.1.0.1",
+                        "roles": ["mon", "mgr", "installer"],
+                    },
+                    {
+                        "node_id": "node2",
+                        "ip_address": "10.1.0.2",
+                        "roles": ["osd"],
+                        "volumes": 2,
+                    },
+                    {
+                        "node_id": "node3",
+                        "ip_address": "10.1.0.3",
+                        "roles": ["client"],
+                    },
+                ]
+            }
+        )
+        monkeypatch.setitem(factory._REGISTRY, "ocpvirt", FakeProvider)
+        ssh = FakeSSH().install(monkeypatch)
+        ssh.disks = {"node2": ["/dev/vdb", "/dev/vdc"]}
+        sleeps = []
+        monkeypatch.setattr(
+            up,
+            "Provisioner",
+            lambda *a, **k: RealProvisioner(*a, sleep_fn=sleeps.append, **k),
+        )
+        yield ssh, sleeps
+        reset_provider()
+
+    def test_output_cluster_conf_is_written(self, tmp_path, files, e2e, capsys):
+        ssh, sleeps = e2e
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
+
+        store = tmp_path / "out" / "cluster.yaml"
+        text = store.read_text()
+        assert text.startswith("# Generated by ceph-deploy (run id ")
+        assert stat.S_IMODE(store.stat().st_mode) == 0o600
+
+        data = yaml.safe_load(text)
+        assert list(data) == ["globals"]
+        (item,) = data["globals"]
+        cluster = item["ceph-cluster"]
+        assert list(cluster) == ["name", "networks", "nodes"]
+        assert cluster["networks"] == {"public": ["10.1.0.0/24"]}
+        assert [n["id"] for n in cluster["nodes"]] == ["node1", "node2", "node3"]
+        for node in cluster["nodes"]:
+            assert node["root_private_key"] == KEY_PATH
+            assert "pool" not in node["role"]
+        assert cluster["nodes"][0]["role"] == ["mon", "mgr", "installer"]
+        assert cluster["nodes"][1]["volumes"] == ["/dev/vdb", "/dev/vdc"]
+        assert "volumes" not in cluster["nodes"][0]
+
+        assert sleeps == [15]
+        assert sorted(ssh.closed) == ["node1", "node2", "node3"]
+        out = capsys.readouterr().out
+        assert "Provisioned systems:" in out and str(store) in out
+        assert KEY_PATH not in out
+
+    def test_provider_failure_returns_1_and_writes_no_file(
+        self, tmp_path, files, e2e, capsys
+    ):
+        FakeProvider.fail_on_cluster = "ceph"
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_FAILURE
+        assert not (tmp_path / "out" / "cluster.yaml").exists()
+        assert "Provisioning failed" in capsys.readouterr().err
+
+    def test_ssh_failure_returns_1_and_writes_no_file(
+        self, tmp_path, files, e2e, capsys
+    ):
+        ssh, _ = e2e
+        ssh.connect_fail = {"node2": "refused"}
+        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_FAILURE
+        err = capsys.readouterr().err
+        assert "NOT deleted" in err and "node2" in err
+        assert not (tmp_path / "out" / "cluster.yaml").exists()
 
 
 class TestMain:

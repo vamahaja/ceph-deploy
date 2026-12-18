@@ -24,11 +24,25 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import wraps
-from typing import Any, Callable, Iterable, List, Optional, Tuple, Type
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Type,
+    TypeVar,
+)
 
-from ceph_deploy.core.exceptions import NodeError
+from ceph_deploy.core.exceptions import NodeError, ValidationError
 
 logger = logging.getLogger("ceph_deploy.providers.common")
+
+T = TypeVar("T")
 
 
 # Maximum length for the standard (ibmc/ocpvirt) names; cephci warns at >48.
@@ -100,6 +114,87 @@ def generate_node_name(
             _STANDARD_NAME_MAX,
         )
     return name
+
+
+_NODE_NAME_RE = re.compile(r"([A-Za-z0-9]+)-(node\d+)(?:-(?:installer|pool))?", re.I)
+
+
+def parse_node_name(name: str, prefix: str) -> Optional[Tuple[str, str]]:
+    """Split a node name made by :func:`generate_node_name` into run id and node key.
+
+    Args:
+        name: Name of a VM or instance.
+        prefix: ``<cluster>-`` or ``<cluster>-<env>-`` (already sanitized).
+
+    Returns:
+        ``(run id, node key)`` or None when the name does not belong to the
+        prefix. The match is exact, so the systems of an env that merely
+        starts with the same words (``a-b`` for ``a``) are not matched.
+    """
+    if not name.lower().startswith(prefix.lower()):
+        return None
+    match = _NODE_NAME_RE.fullmatch(name[len(prefix) :])
+    if not match:
+        return None
+    return match.group(1), match.group(2).lower()
+
+
+def select_run(runs: Iterable[str], run_id: Optional[str] = None) -> str:
+    """Pick the run whose systems are inspected.
+
+    Args:
+        runs: Run ids found among the existing systems.
+        run_id: Run id requested by the user (case-insensitive).
+
+    Returns:
+        The run id as found among ``runs``.
+
+    Raises:
+        NodeError: When no system, or none of the requested run, exists.
+        ValidationError: When the systems of several runs exist and no run id
+            was requested.
+    """
+    found = sorted(set(runs), key=str.lower)
+    if run_id:
+        for run in found:
+            if run.lower() == run_id.lower():
+                return run
+        raise NodeError("No systems of the requested run id were found.")
+    if not found:
+        raise NodeError("No matching systems were found.")
+    if len(found) > 1:
+        raise ValidationError(
+            "The systems of several runs match (run ids: "
+            f"{', '.join(found)}); select one with --run-id."
+        )
+    return found[0]
+
+
+def pick_run_nodes(
+    runs: Mapping[str, Mapping[str, T]],
+    wanted: Sequence[str],
+    run_id: Optional[str] = None,
+) -> Tuple[str, Dict[str, T]]:
+    """Return the run and its systems for the node keys of a topology.
+
+    Args:
+        runs: ``{run id: {node key: system}}`` of the existing systems.
+        wanted: Node keys of the topology, in order.
+        run_id: Run id requested by the user.
+
+    Returns:
+        ``(run id, {node key: system})`` in the order of ``wanted``.
+
+    Raises:
+        NodeError: When no system of the run exists or a node has none.
+        ValidationError: When several runs exist and none was requested.
+    """
+    run = select_run(runs, run_id)
+    found = runs[run]
+    missing = [key for key in wanted if key not in found]
+    if missing:
+        raise NodeError(f"Run {run} has no system for: {', '.join(missing)}.")
+    return run, {key: found[key] for key in wanted}
 
 
 def retry(
@@ -255,5 +350,8 @@ __all__: Iterable[str] = [
     "run_in_batches",
     "generate_node_name",
     "sanitize_hostname_part",
+    "parse_node_name",
+    "select_run",
+    "pick_run_nodes",
     "retry",
 ]

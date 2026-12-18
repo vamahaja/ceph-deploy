@@ -21,13 +21,16 @@ uv sync
 `ceph-deploy provision up` provisions the systems of the clusters in a cluster
 topology on OCP Virt (`--provider ocpvirt`), IBM Cloud VPC (`--provider ibmc`)
 or OneCloud (`--provider onecloud`). For each cluster it creates the systems,
-connects to them over SSH and prints a summary with the IP addresses. Disk
-capture and `--store-file` are added in later changes.
+connects to them over SSH, reads the data disks of the nodes and prints a
+summary with the IP addresses. The systems are written to
+`--output-cluster-conf` as a cluster-conf YAML that lists the provisioned
+systems.
 
 ```
 uv run ceph-deploy provision up \
     --topology <topology.yaml> \
     --os-conf <os-conf.yaml> \
+    --output-cluster-conf <cluster-conf.yaml> \
     --provider <ocpvirt|ibmc|onecloud> \
     --env <name> \
     --credentials <credentials.yaml> \
@@ -41,6 +44,13 @@ See `uv run ceph-deploy provision up --help` for all options.
   [`docs/ocpvirt/cred-example.yaml`](docs/ocpvirt/cred-example.yaml),
   [`docs/ibmc/cred-example.yaml`](docs/ibmc/cred-example.yaml) or
   [`docs/onecloud/cred-example.yaml`](docs/onecloud/cred-example.yaml).
+- `--output-cluster-conf`: file to which the generated cluster-conf YAML is written
+  (mode 0600; the directory is created). It lists, per cluster, the networks,
+  and per node the id, hostname, IP address, roles, the path of the private
+  key and the data disks (`volumes`). It is written only when the whole run
+  succeeded and never replaces an input file. See
+  [`docs/cluster-conf/`](docs/cluster-conf/README.md) for the format, a sample
+  and the commands.
 - `-c ocpvirt_namespace=<namespace>` selects `conf/providers/ocpvirt/<namespace>.yaml`,
   see [`conf/providers/`](conf/providers/README.md) for the available namespaces.
 - `-c ibmc_vpc=<name>` optionally selects `conf/providers/ibmc/<name>.yaml`, see
@@ -61,9 +71,10 @@ See `uv run ceph-deploy provision up --help` for all options.
 
 After the systems are created the tool waits 15 seconds, then connects as
 `cephuser` and `root` (with retries and exponential backoff) and adopts the
-hostname each system reports. OneCloud nodes are logged in once with the
-bootstrap key through the system `ssh` client, which authorizes the regular key
-(see [`docs/onecloud/`](docs/onecloud/README.md)).
+hostname each system reports. The data disks are read before anything is
+deployed on the nodes, as OSDs claim the disks later. OneCloud nodes are
+logged in once with the bootstrap key through the system `ssh` client, which
+authorizes the regular key (see [`docs/onecloud/`](docs/onecloud/README.md)).
 
 Systems that were created are NOT deleted when a run fails or is interrupted;
 the summary and the log file list them so they can be removed manually or via `ceph-deploy provision destroy`.
@@ -84,7 +95,7 @@ Use `--dry-run` to discover and preview matching resources without deleting them
 
 | Code | Meaning |
 | --- | --- |
-| 0 | All systems were created and are reachable over SSH. |
+| 0 | All systems were created, are reachable over SSH and the cluster-conf was written. |
 | 1 | The run failed. |
 | 2 | Usage or validation error. |
 | 130 | Interrupted (Ctrl-C). |
@@ -149,6 +160,7 @@ uv run ruff format --check --diff .
 uv run yamllint -d relaxed --no-warnings .
 uv run ceph-deploy provision up --help
 uv run ceph-deploy provision destroy --help
+uv run ceph-deploy provision status --help
 uv run ceph-deploy manifest list --help
 uv lock --check
 ```

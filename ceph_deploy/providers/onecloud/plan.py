@@ -145,10 +145,10 @@ def generate_cluster_name(
     return "-".join(part for part in parts if part)[:CLUSTER_NAME_MAX]
 
 
-def cluster_name_matches(
+def cluster_run_id(
     name: str, cluster_name: str, instances_name: Optional[str]
-) -> bool:
-    """Return True when ``name`` is a cluster name made by this tool.
+) -> Optional[str]:
+    """Return the run id of a cluster name made by this tool, else None.
 
     That is ``<cluster>[-<env>]-<run id>`` as built by
     :func:`generate_cluster_name`; the run id is letters and digits only, so
@@ -160,7 +160,16 @@ def cluster_name_matches(
         parts.append(_name_part(instances_name))
     prefix = "-".join(part for part in parts if part) + "-"
     run_id = name[len(prefix) :]
-    return name.startswith(prefix) and re.fullmatch(r"[A-Za-z0-9]+", run_id) is not None
+    if name.startswith(prefix) and re.fullmatch(r"[A-Za-z0-9]+", run_id):
+        return run_id
+    return None
+
+
+def cluster_name_matches(
+    name: str, cluster_name: str, instances_name: Optional[str]
+) -> bool:
+    """Return True when ``name`` is a cluster name made by this tool."""
+    return cluster_run_id(name, cluster_name, instances_name) is not None
 
 
 def _create_section(vm_conf: Optional[Mapping[str, Any]]) -> Mapping[str, Any]:

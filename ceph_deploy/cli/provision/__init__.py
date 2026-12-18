@@ -2,7 +2,7 @@
 
 import argparse
 
-from ceph_deploy.cli.provision import destroy, up
+from ceph_deploy.cli.provision import destroy, status, up
 
 
 def register(tools: "argparse._SubParsersAction") -> None:
@@ -28,3 +28,12 @@ def register(tools: "argparse._SubParsersAction") -> None:
     )
     destroy.add_arguments(destroy_parser)
     destroy_parser.set_defaults(func=destroy.run)
+
+    status_parser = actions.add_parser(
+        "status",
+        help="Collect the details of existing systems into a cluster-conf.",
+        description="Collect the details of the systems created by provision up "
+        "and write them to a cluster-conf. Nothing is changed.",
+    )
+    status.add_arguments(status_parser)
+    status_parser.set_defaults(func=status.run)

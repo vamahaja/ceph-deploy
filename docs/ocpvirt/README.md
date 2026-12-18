@@ -1,7 +1,8 @@
 # OCP Virtualization (KubeVirt)
 
-`ceph-deploy provision up --provider ocpvirt` creates the systems of a cluster topology on
-**OpenShift Virtualization** and connects to them over SSH. The VMs are
+`ceph-deploy provision up --provider ocpvirt` creates the systems of a cluster
+topology on **OpenShift Virtualization**, connects to them over SSH and writes a
+cluster-conf. The VMs are
 created through the Kubernetes API (KubeVirt + CDI); the compute sizing uses
 the cluster **VirtualMachineClusterInstancetype** profiles. This guide is based on the
 [cephci](https://github.com/red-hat-storage/cephci/) `ocpvirt/README.md`.
@@ -17,6 +18,7 @@ the guest image with its cloud-init:
 | `--credentials` | API authentication only ([`cred-example.yaml`](cred-example.yaml)) |
 | `-c ocpvirt_namespace=<name>` | API server, namespace, storage, network, datasources and root disk size ([`conf/providers/ocpvirt/<name>.yaml`](../../conf/providers/README.md)) |
 | `--os-conf` | OS image alias and cloud-init ([`conf/os/ocpvirt/`](../../conf/os/README.md)) |
+| `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
 The value of `ocpvirt_namespace` must match a file under
 `conf/providers/ocpvirt/` (without `.yaml`).
@@ -260,6 +262,7 @@ uv run ceph-deploy provision up \
   --env my-run \
   --os-conf conf/os/ocpvirt/rhel-9-latest.yaml \
   --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
+  --output-cluster-conf /path/to/cluster-conf.yaml \
   --ssh-private-key ~/.ssh/id_ed25519_ceph \
   --log-dir /path/to/logs
 ```

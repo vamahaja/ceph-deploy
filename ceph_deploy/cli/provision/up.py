@@ -6,6 +6,7 @@ user never contain secrets; details go to the log file.
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -66,6 +67,13 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         required=True,
         choices=registered_providers(),
         help="Provider type.",
+    )
+    required.add_argument(
+        "--output-cluster-conf",
+        required=True,
+        metavar="PATH",
+        help="File to which the generated cluster-conf YAML, listing the "
+        "provisioned systems, is written.",
     )
     required.add_argument(
         "--os-conf",
@@ -138,6 +146,29 @@ def _require_file(path: Any, option: str) -> Path:
     return resolved
 
 
+def _check_output_cluster_conf(
+    output_cluster_conf: Path, inputs: Dict[str, Path]
+) -> None:
+    """Fail unless the output file can be written without clobbering an input."""
+    resolved = output_cluster_conf.resolve()
+    for option, path in inputs.items():
+        if resolved == path.resolve():
+            raise ValidationError(
+                f"--output-cluster-conf must not resolve to the same file as {option}."
+            )
+
+    if resolved.is_dir():
+        raise ValidationError(
+            "--output-cluster-conf must be a file path, not a directory."
+        )
+
+    ancestor = resolved.parent
+    while not ancestor.exists() and ancestor != ancestor.parent:
+        ancestor = ancestor.parent
+    if not ancestor.is_dir() or not os.access(ancestor, os.W_OK | os.X_OK):
+        raise ValidationError("The directory of --output-cluster-conf is not writable.")
+
+
 def _validate_ocpvirt_namespace(custom_config: Dict[str, str]) -> None:
     """Require ``ocpvirt_namespace`` and its namespace config file."""
     namespace = custom_config.get("ocpvirt_namespace")
@@ -178,6 +209,16 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     os_conf = _require_file(args.os_conf, "--os-conf")
     credentials = _require_file(args.credentials, "--credentials")
 
+    output_cluster_conf = expand_path(args.output_cluster_conf).absolute()
+    _check_output_cluster_conf(
+        output_cluster_conf,
+        {
+            "--topology": topology,
+            "--os-conf": os_conf,
+            "--credentials": credentials,
+        },
+    )
+
     env = (args.env or "").replace(".", "-")
     if not _ENV_RE.match(env):
         raise ValidationError(
@@ -200,6 +241,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         provider=provider,
         topology=topology,
         os_conf=os_conf,
+        output_cluster_conf=output_cluster_conf,
         env=env,
         credentials=credentials,
         ssh_private_key=ssh_private_key,
