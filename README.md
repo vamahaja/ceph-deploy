@@ -53,6 +53,9 @@ See `uv run ceph-deploy provision up --help` for all options.
   and the commands.
 - `-c use_ipv6=true` records and connects to the IPv6 address of the nodes
   where the provider reports one (`up` and `status`).
+- `--image`: image of the instances; overrides the image of the OS
+  configuration (image name for `ibmc` and `ocpvirt`, positive numeric image
+  id for `onecloud`).
 - `-c ocpvirt_namespace=<namespace>` selects `conf/providers/ocpvirt/<namespace>.yaml`,
   see [`conf/providers/`](conf/providers/README.md) for the available namespaces.
 - `-c ibmc_vpc=<name>` optionally selects `conf/providers/ibmc/<name>.yaml`, see

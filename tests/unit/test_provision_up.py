@@ -179,6 +179,45 @@ class TestValidateInputs:
         assert self.validate(tmp_path, files).use_ipv6 is False
         assert self.validate(tmp_path, files, "-c", "use_ipv6=yes").use_ipv6 is True
 
+    def test_image_default_and_value(self, tmp_path, files):
+        assert self.validate(tmp_path, files).image is None
+        assert self.validate(tmp_path, files, "--image", "img-1").image == "img-1"
+
+    @pytest.mark.parametrize("image", ["RHEL-9", "0", "000"])
+    def test_onecloud_image_must_be_positive_numeric(self, tmp_path, files, image):
+        argv = _replace(_argv(tmp_path, files), "--provider", "onecloud")
+        argv += ["--image", image]
+        with pytest.raises(ValidationError, match="positive numeric image id"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+        argv[-1] = "536"
+        args = cli.build_parser().parse_args(argv)
+        assert up.validate_inputs(args).image == "536"
+
+    @pytest.mark.parametrize("image", ["a b", "a;b", "$(x)", "_x", "@x", ""])
+    def test_image_charset(self, tmp_path, files, image):
+        with pytest.raises(ValidationError, match="--image"):
+            self.validate(tmp_path, files, "--image", image)
+
+    @pytest.mark.parametrize(
+        "image",
+        [
+            "rhel-9.4",
+            "quay.io/team/image:1.0",
+            "docker://quay.io/team/image@sha256:" + "a" * 64,
+            "quay.io/team/image@sha256:" + "a" * 64,
+            "https://example.com/images/rhel-9.qcow2",
+            "datasource://ns/rhel9",
+        ],
+    )
+    def test_image_references_are_accepted(self, tmp_path, files, image):
+        assert self.validate(tmp_path, files, "--image", image).image == image
+
+    def test_onecloud_rejects_a_digest_reference(self, tmp_path, files):
+        argv = _replace(_argv(tmp_path, files), "--provider", "onecloud")
+        argv += ["--image", "quay.io/team/image@sha256:" + "a" * 64]
+        with pytest.raises(ValidationError, match="positive numeric image id"):
+            up.validate_inputs(cli.build_parser().parse_args(argv))
+
     def test_output_dir_need_not_exist(self, tmp_path, files):
         assert not (tmp_path / "out").exists()
         self.validate(tmp_path, files)
