@@ -2,8 +2,8 @@
 
 `ceph-deploy provision up --provider onecloud` creates the systems of a cluster topology as
 **OneCloud virtual machines**: all nodes are deployed as one OneCloud cluster
-(`POST /clusters`) and the tool waits until every VM runs and has an address.
-It is a port of the cephci `create_onecloud_ceph_nodes` flow.
+(`POST /clusters`), waits until every VM runs and has an address and writes a
+cluster-conf. It is a port of the cephci `create_onecloud_ceph_nodes` flow.
 
 ## Configuration overview
 
@@ -13,6 +13,7 @@ It is a port of the cephci `create_onecloud_ceph_nodes` flow.
 | `--credentials` | API token, endpoint, SSH keys and deployment defaults ([`cred-example.yaml`](cred-example.yaml)) |
 | `-c onecloud_*=<value>` | Optional per-run overrides of the deployment |
 | `--os-conf` | Site, project, group, VLAN, image and resource profile ([`conf/os/onecloud/`](../../conf/os/README.md)) |
+| `--output-cluster-conf` | File to which the generated cluster-conf is written |
 
 OneCloud ignores cloud-init user data, so the OS configurations have no `setup`
 section and a node `cloud-data` is not used.
@@ -122,6 +123,9 @@ name, when the name would be longer.
 4. Waits up to 30 minutes until every VM is `on` and has an address.
 5. Checks that the extra disks of every VM match the topology and compares
    the number of VMs with the cluster layout.
+6. Connects to the nodes (see [SSH access](#ssh-access)), reads the data disks
+   of the nodes that expect volumes and writes the cluster conf to
+   `--output-cluster-conf`.
 
 ## SSH access
 
@@ -137,6 +141,21 @@ authorizes the public key of the regular key (`<private key>.pub`) for
 `root` with the regular key. The passphrase of the bootstrap key is handed to
 `ssh` through the environment of the child process; it is never written to disk,
 put on a command line or logged. The system `ssh` client is required for this.
+
+## Example run
+
+```bash
+uv run ceph-deploy provision up \
+  --provider onecloud \
+  --credentials /path/to/onecloud-cred.yaml \
+  -c onecloud_site=POK \
+  --env my-run \
+  --os-conf conf/os/onecloud/<file>.yaml \
+  --topology topologies/minimal/4node-3mon-2osd-1client.yaml \
+  --output-cluster-conf /path/to/cluster-conf.yaml \
+  --ssh-private-key ~/.ssh/id_ed25519_onecloud \
+  --log-dir /path/to/logs
+```
 
 ## Failed runs
 

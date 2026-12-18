@@ -27,7 +27,13 @@ from ceph_deploy.core.config import load_yaml_mapping
 from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
 from ceph_deploy.core.models import RolesContainer
 from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
-from ceph_deploy.providers.common import generate_node_name, retry, run_in_batches
+from ceph_deploy.providers.common import (
+    generate_node_name,
+    parse_node_name,
+    pick_run_nodes,
+    retry,
+    run_in_batches,
+)
 from ceph_deploy.providers.factory import register_provider
 from ceph_deploy.providers.ocpvirt.api import (
     POLL_INTERVAL,
@@ -289,12 +295,7 @@ class OcpVirtProvider(CloudProvider):
         config = self._resolve_config(custom)
         api = self._api or KubeApi.from_config(config)
         poller = self._poller or Poller(POLL_INTERVAL)
-        cluster_name = sanitize_k8s_name(ceph_cluster.get("name") or "ceph")
-        if instances_name:
-            env_name = sanitize_k8s_name(instances_name)
-            prefix = f"{cluster_name}-{env_name}-"
-        else:
-            prefix = f"{cluster_name}-"
+        prefix = self._name_prefix(ceph_cluster, instances_name)
 
         # Discover matching VirtualMachines
         vm_items = api.list_objects(
@@ -405,6 +406,71 @@ class OcpVirtProvider(CloudProvider):
         return DestroyResult(
             vms=sorted_vms, volumes=sorted_vols, secrets=sorted_secrets
         )
+
+    def discover_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        run_id: Optional[str] = None,
+    ) -> Tuple[str, Dict[str, OcpVirtNode]]:
+        """Find the VirtualMachines of one cluster; nothing is changed.
+
+        The VMs are named ``<cluster>-<env>-<run id>-node<N>`` (see
+        :func:`~ceph_deploy.providers.common.generate_node_name`).
+
+        Raises:
+            ValidationError: On an invalid topology or when the VMs of several
+                runs exist and ``run_id`` is not given.
+            NodeError: When a node of the topology has no VM.
+        """
+        ceph_cluster = self._cluster_section(cluster_conf)
+        overrides = self.custom_config if custom_config is None else custom_config
+        custom = OcpVirtCustomConfig.from_mapping(overrides)
+        config = self._resolve_config(custom)
+        api = self._api or KubeApi.from_config(config)
+
+        entries = node_entries(ceph_cluster)
+        if not entries:
+            raise ValidationError("The ceph-cluster section defines no nodes.")
+        prefix = self._name_prefix(ceph_cluster, instances_name)
+
+        runs: Dict[str, Dict[str, Any]] = {}
+        for vm in api.list_objects(
+            KUBEVIRT_GROUP, KUBEVIRT_VERSION, VM_PLURAL, namespace=config.namespace
+        ):
+            parsed = parse_node_name(
+                (vm.get("metadata") or {}).get("name") or "", prefix
+            )
+            if parsed:
+                runs.setdefault(parsed[0], {})[parsed[1]] = vm
+
+        keys = [f"node{idx}" for idx in range(1, len(entries) + 1)]
+        found_run, found = pick_run_nodes(runs, keys, run_id)
+
+        nodes: Dict[str, OcpVirtNode] = {}
+        for key, node_dict in zip(keys, entries):
+            node = OcpVirtNode(
+                config,
+                api,
+                node_id=str(node_dict.get("id") or key),
+                roles=node_dict.get("role"),
+                poller=self._poller,
+            )
+            node.attach(found[key])
+            nodes[key] = node
+        logger.info("Found %d OCP Virt node(s) of run %s", len(nodes), found_run)
+        return found_run, nodes
+
+    @staticmethod
+    def _name_prefix(
+        ceph_cluster: Mapping[str, Any], instances_name: Optional[str]
+    ) -> str:
+        """Return ``<cluster>-[<env>-]`` as the VM names start (sanitized)."""
+        cluster_name = sanitize_k8s_name(ceph_cluster.get("name") or "ceph")
+        if instances_name:
+            return f"{cluster_name}-{sanitize_k8s_name(instances_name)}-"
+        return f"{cluster_name}-"
 
     @staticmethod
     def _cluster_section(cluster_conf: Mapping[str, Any]) -> Mapping[str, Any]:

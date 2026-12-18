@@ -32,6 +32,8 @@ class RunInputs:
     env: str
     credentials: Path
     os_conf: Optional[Path] = None
+    output_cluster_conf: Optional[Path] = None
+    run_id: Optional[str] = None
     ssh_private_key: Optional[Path] = None
     ssh_pub_key: Optional[Path] = None
     custom_config: Dict[str, str] = field(default_factory=dict)

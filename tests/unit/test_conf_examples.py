@@ -118,6 +118,8 @@ class TestOcpVirtNamespaces:
             "up",
             "--topology",
             str(TOPOLOGY),
+            "--output-cluster-conf",
+            str(tmp_path / "cluster-conf.yaml"),
             "--os-conf",
             str(OS_CONF_DIR / "ocpvirt" / "rhel-9-latest.yaml"),
             "--provider",

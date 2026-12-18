@@ -144,6 +144,18 @@ class OcpVirtNode(VMNode):
         """The number of extra volumes attached to the VM."""
         return len(self.volumes)
 
+    def attach(self, vm: Dict[str, Any]) -> None:
+        """Wrap an existing VirtualMachine so its details can be read.
+
+        Nothing is created or changed; the VM is not marked as created by this
+        tool.
+        """
+        self.node = vm
+        root_name = f"{self.vmname}-root"
+        self._volumes = [
+            name for name in datavolume_names_from_vm(vm) if name != root_name
+        ]
+
     def _derive_subnet(self, ip: str) -> str:
         """Return the explicit subnet of the namespace config, else a /24."""
         if self.config.subnet:

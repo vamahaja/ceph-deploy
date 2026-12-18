@@ -5,7 +5,7 @@ Cluster topology configurations used for testing, passed to `ceph-deploy provisi
 
 ```
 uv run ceph-deploy provision up --topology topologies/<component>/<file>.yaml \
-  --provider <ibmc|ocpvirt|onecloud>
+  --provider <ibmc|ocpvirt|onecloud> --output-cluster-conf <cluster-conf.yaml>
 ```
 
 ## Layout

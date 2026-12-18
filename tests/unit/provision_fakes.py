@@ -95,6 +95,30 @@ class FakeProvider(CloudProvider):
         )
         return DestroyResult()
 
+    # layout of the existing systems for discover_nodes (same as ``layout``)
+    discover_error: Optional[Exception] = None
+    discover_run: str = "RUN123"
+
+    def discover_nodes(self, cluster_conf, instances_name, custom_config, run_id=None):
+        name = cluster_conf.get("name", "ceph")
+        self.calls.append(
+            {
+                "cluster": name,
+                "discover": True,
+                "instances_name": instances_name,
+                "custom_config": custom_config,
+                "run_id": run_id,
+            }
+        )
+        if self.discover_error:
+            raise self.discover_error
+        vms = {}
+        for spec in self.layout.get(name, []):
+            vm = FakeVM(**spec)
+            self.vms.append(vm)
+            vms[vm.id] = vm
+        return run_id or self.discover_run, vms
+
     def ssh_settings(self, vm_node):
         return self.ssh
 
@@ -106,6 +130,8 @@ def reset_provider(**attrs):
         "layout": {},
         "fail_on_cluster": None,
         "validate_error": None,
+        "discover_error": None,
+        "discover_run": "RUN123",
         "ssh": SSHSettings(username="cephuser", private_key_path=KEY_PATH),
         "instances": [],
     }

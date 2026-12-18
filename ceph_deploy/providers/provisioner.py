@@ -1,15 +1,17 @@
-"""Provisioner: create the systems of the clusters of a run and connect to them.
+"""Provisioner: create the systems, connect, capture disks and write the cluster-conf.
 
 Flow of :meth:`Provisioner.run`::
 
     provider -> validate credentials -> create nodes (per cluster)
-             -> wait -> SSH connect (concurrent) -> summary
+             -> wait -> SSH connect (concurrent) -> capture data disks
+             -> build + write the cluster-conf -> summary
 
 Systems that were created are never deleted, also not when a later step
 fails: they are kept for debugging and listed in the failure message.
 """
 
 import logging
+import os
 import re
 import sys
 import time
@@ -17,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from ceph_deploy.core.bootstrap import bootstrap_node
+from ceph_deploy.core.cluster_conf import ClusterConfBuilder
 from ceph_deploy.core.config import RunInputs
 from ceph_deploy.core.exceptions import CephDeployError, ValidationError
 from ceph_deploy.core.logger import LOG_FILE_NAME, generate_run_id, redact
@@ -67,7 +70,7 @@ class Provisioner:
         self._creating = False  # set once a provider may have created systems
 
     def run(self) -> int:
-        """Provision the systems.
+        """Provision the systems and write the cluster-conf.
 
         Returns:
             0 on success, 1 on failure (a message is printed to stderr and
@@ -91,6 +94,7 @@ class Provisioner:
 
     def _provision(self) -> None:
         entries = self._cluster_entries()
+        self._prepare_output_dir()
 
         provider = get_provider(
             self.inputs.provider, self.prepared.credentials, self.inputs.custom_config
@@ -110,6 +114,10 @@ class Provisioner:
         nodes = [node for cluster in self.clusters for node in cluster]
         run_on_nodes(nodes, self._connect_node, "SSH connect")
 
+        builder = ClusterConfBuilder(self.run_id, self.inputs.provider, self.inputs.env)
+        conf = builder.build(self.clusters)
+        builder.write(conf, self.inputs.output_cluster_conf, self._protected_paths())
+
     def _cluster_entries(self) -> List[Dict[str, Any]]:
         """Return the ``ceph-cluster`` mappings; names must be unique."""
         entries = []
@@ -122,6 +130,33 @@ class Provisioner:
             names.add(name)
             entries.append(ceph_cluster)
         return entries
+
+    def _prepare_output_dir(self) -> None:
+        """Fail before anything is created when the output file cannot be written."""
+        output_dir = Path(self.inputs.output_cluster_conf).parent
+        try:
+            output_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.logger.debug("Cannot create the output directory", exc_info=True)
+            raise ValidationError(
+                "The directory of --output-cluster-conf cannot be created."
+            ) from None
+        if not os.access(output_dir, os.W_OK | os.X_OK):
+            raise ValidationError(
+                "The directory of --output-cluster-conf is not writable."
+            )
+
+    def _protected_paths(self) -> List[Path]:
+        """Input files that the cluster-conf must never overwrite."""
+        paths = [
+            self.inputs.topology,
+            self.inputs.os_conf,
+            self.inputs.credentials,
+        ]
+        for optional in (self.inputs.ssh_private_key, self.inputs.ssh_pub_key):
+            if optional:
+                paths.append(optional)
+        return paths
 
     def _create_cluster(
         self, provider: CloudProvider, ceph_cluster: Dict[str, Any]
@@ -223,4 +258,6 @@ class Provisioner:
                     f"    {node.id:<8s} {node.hostname:<40s} "
                     f"{str(node.ip_address):<40s} {roles}"
                 )
-        print(f"\nRun directory : {self.run_dir}")
+        print(f"\nRun id        : {self.run_id}")
+        print(f"Cluster conf  : {self.inputs.output_cluster_conf}")
+        print(f"Run directory : {self.run_dir}")

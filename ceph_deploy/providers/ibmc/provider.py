@@ -20,12 +20,19 @@ import logging
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from ceph_deploy.core.config import load_yaml_mapping
 from ceph_deploy.core.exceptions import NodeError, ProviderError, ValidationError
+from ceph_deploy.core.models import RolesContainer
 from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
-from ceph_deploy.providers.common import retry, run_in_batches, sanitize_hostname_part
+from ceph_deploy.providers.common import (
+    parse_node_name,
+    pick_run_nodes,
+    retry,
+    run_in_batches,
+    sanitize_hostname_part,
+)
 from ceph_deploy.providers.factory import register_provider
 from ceph_deploy.providers.ibmc.api import IbmcApi, IbmcApiError, Waiter
 from ceph_deploy.providers.ibmc.config import IbmcConfig
@@ -36,6 +43,7 @@ from ceph_deploy.providers.ibmc.plan import (
     NodeSpec,
     build_specs,
     cluster_section,
+    node_keys,
     validate_vm_conf,
 )
 
@@ -249,25 +257,13 @@ class IbmcProvider(CloudProvider):
         )
         resolver = ResourceResolver(api, config.vpc_name)
         vpc_id = resolver.vpc_id()
-
-        cluster_name = sanitize_hostname_part(ceph_cluster.get("name") or "ceph")
-        if instances_name:
-            env_name = sanitize_hostname_part(instances_name)
-            prefix = f"{cluster_name}-{env_name}-"
-        else:
-            prefix = f"{cluster_name}-"
+        prefix = self._name_prefix(ceph_cluster, instances_name)
 
         # List all instances in the VPC and match prefix
-        all_instances = api.list_instances(vpc_id=vpc_id)
         matching_instances = [
             inst
-            for inst in all_instances
+            for inst in self._vpc_instances(api, config, vpc_id)
             if (inst.get("name") or "").startswith(prefix)
-            and (
-                not inst.get("vpc")
-                or inst.get("vpc", {}).get("id") == vpc_id
-                or inst.get("vpc", {}).get("name") == config.vpc_name
-            )
         ]
         matching_instances.sort(key=lambda item: item.get("name", ""))
 
@@ -338,6 +334,84 @@ class IbmcProvider(CloudProvider):
 
         logger.info("Done destroying IBM Cloud VPC instances")
         return DestroyResult(vms=sorted_vms, dns_records=sorted_dns)
+
+    def discover_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        run_id: Optional[str] = None,
+    ) -> Tuple[str, Dict[str, IbmcNode]]:
+        """Find the instances of one cluster; nothing is changed.
+
+        The instances are named ``<cluster>-<env>-<run id>-node<N>[-<suffix>]``
+        (see :func:`~ceph_deploy.providers.common.generate_node_name`).
+
+        Raises:
+            ValidationError: On an invalid topology or when the instances of
+                several runs exist and ``run_id`` is not given.
+            NodeError: When a node of the topology has no instance.
+        """
+        ceph_cluster = cluster_section(cluster_conf)
+        config = self._resolve_config(custom_config)
+        keys = node_keys(ceph_cluster)
+        if not keys:
+            raise ValidationError("The ceph-cluster section defines no nodes.")
+
+        api = self._api or IbmcApi.from_config(config, sleep_fn=self._sleep)
+        resolver = ResourceResolver(api, config.vpc_name)
+        dns = DnsRecords(
+            api, config.dns_zone_name, config.dns_svc_id, sleep_fn=self._sleep
+        )
+        prefix = self._name_prefix(ceph_cluster, instances_name)
+
+        runs: Dict[str, Dict[str, Any]] = {}
+        for inst in self._vpc_instances(api, config, resolver.vpc_id()):
+            parsed = parse_node_name(inst.get("name") or "", prefix)
+            if parsed:
+                runs.setdefault(parsed[0], {})[parsed[1]] = inst
+        found_run, found = pick_run_nodes(runs, keys, run_id)
+
+        nodes: Dict[str, IbmcNode] = {}
+        for key in keys:
+            node_dict = ceph_cluster.get(key) or {}
+            node = IbmcNode(
+                config,
+                api,
+                resolver=resolver,
+                dns=dns,
+                waiter=self._waiter,
+                node_id=str(node_dict.get("id") or key),
+                roles=RolesContainer(node_dict.get("role")),
+                resolve_hostname=self._resolve_hostname,
+            )
+            node.node = found[key]
+            nodes[key] = node
+        logger.info("Found %d IBM Cloud node(s) of run %s", len(nodes), found_run)
+        return found_run, nodes
+
+    @staticmethod
+    def _name_prefix(
+        ceph_cluster: Mapping[str, Any], instances_name: Optional[str]
+    ) -> str:
+        """Return ``<cluster>-[<env>-]`` as the instance names start (sanitized)."""
+        cluster_name = sanitize_hostname_part(ceph_cluster.get("name") or "ceph")
+        if instances_name:
+            return f"{cluster_name}-{sanitize_hostname_part(instances_name)}-"
+        return f"{cluster_name}-"
+
+    @staticmethod
+    def _vpc_instances(
+        api: IbmcApi, config: IbmcConfig, vpc_id: str
+    ) -> List[Dict[str, Any]]:
+        """Return the instances of the VPC."""
+        return [
+            inst
+            for inst in api.list_instances(vpc_id=vpc_id)
+            if not inst.get("vpc")
+            or inst.get("vpc", {}).get("id") == vpc_id
+            or inst.get("vpc", {}).get("name") == config.vpc_name
+        ]
 
     @staticmethod
     def _preflight(specs: Any, resolver: ResourceResolver, dns: DnsRecords) -> None:

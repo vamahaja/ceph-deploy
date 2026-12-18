@@ -17,9 +17,9 @@ objects from a dict of ``VMNode`` objects and the per-cloud ``SSHSettings``.
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from ceph_deploy.core.exceptions import NodeError
+from ceph_deploy.core.exceptions import NodeError, ProviderError
 from ceph_deploy.core.models import ClusterNode, RolesContainer
 
 logger = logging.getLogger("ceph_deploy.providers.base")
@@ -208,6 +208,35 @@ class CloudProvider(ABC):
         Returns:
             :class:`DestroyResult` of discovered or destroyed resources.
         """
+
+    def discover_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        run_id: Optional[str] = None,
+    ) -> Tuple[str, Dict[str, Any]]:
+        """Find the existing systems of one cluster; nothing is created or changed.
+
+        Args:
+            cluster_conf: The ``ceph-cluster`` mapping from the cluster topology.
+            instances_name: Optional ``--env`` prefix.
+            custom_config: Parsed ``--custom-config`` values.
+            run_id: Run id of the systems to find. May be omitted when only the
+                systems of one run exist.
+
+        Returns:
+            ``(run id, {node key: VMNode})`` with one entry per node of the
+            topology.
+
+        Raises:
+            ValidationError: When the systems of several runs exist and no run
+                id was given.
+            NodeError: When no system, or not every node of the topology, was
+                found.
+            ProviderError: When the provider cannot discover systems.
+        """
+        raise ProviderError(f"The {self.name} provider cannot discover systems.")
 
     @abstractmethod
     def ssh_settings(self, vm_node: Any) -> SSHSettings:

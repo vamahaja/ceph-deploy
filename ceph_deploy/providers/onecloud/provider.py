@@ -21,12 +21,15 @@ VMs that were created stay for debugging and are reported by the provisioner.
 """
 
 import logging
+import re
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from ceph_deploy.core.config import load_yaml_mapping
-from ceph_deploy.core.exceptions import NodeError
+from ceph_deploy.core.exceptions import NodeError, ValidationError
+from ceph_deploy.core.models import RolesContainer
 from ceph_deploy.providers.base import CloudProvider, DestroyResult, SSHSettings
+from ceph_deploy.providers.common import pick_run_nodes
 from ceph_deploy.providers.factory import register_provider
 from ceph_deploy.providers.onecloud import lookup
 from ceph_deploy.providers.onecloud.api import (
@@ -48,8 +51,10 @@ from ceph_deploy.providers.onecloud.plan import (
     NodeSpec,
     build_specs,
     cluster_name_matches,
+    cluster_run_id,
     cluster_section,
     generate_cluster_name,
+    node_keys,
     validate_vm_conf,
 )
 
@@ -61,6 +66,8 @@ MAX_IMAGE_ATTEMPTS = 5
 DESTROY_TIMEOUT = 900
 GONE_STATES = ("deleted", "terminated")
 POST_CREATE_WAIT = 75
+
+_VM_NODE_RE = re.compile(r"-node(\d+)$", re.I)
 
 
 @register_provider
@@ -264,6 +271,67 @@ class OnecloudProvider(CloudProvider):
             self._destroy_cluster(api, cluster_id, name, vms)
         logger.info("Done destroying OneCloud VMs")
         return DestroyResult(vms=vm_names)
+
+    def discover_nodes(
+        self,
+        cluster_conf: Dict[str, Any],
+        instances_name: Optional[str],
+        custom_config: Optional[Dict[str, str]],
+        run_id: Optional[str] = None,
+    ) -> Tuple[str, Dict[str, OnecloudNode]]:
+        """Find the VMs of one cluster; nothing is changed.
+
+        The VMs belong to the OneCloud cluster ``<cluster>[-<env>]-<run id>``
+        and are named ``...-node<N>``.
+
+        Raises:
+            ValidationError: On an invalid topology or when the VMs of several
+                runs exist and ``run_id`` is not given.
+            NodeError: When a node of the topology has no VM or a VM has no id.
+            OnecloudApiError: When the API refuses a request.
+        """
+        ceph_cluster = cluster_section(cluster_conf)
+        config = self._resolve_config(custom_config)
+        keys = node_keys(ceph_cluster)
+        if not keys:
+            raise ValidationError("The ceph-cluster section defines no nodes.")
+
+        api = self._api or OnecloudApi.from_config(config)
+        cluster_name = ceph_cluster.get("name") or "ceph"
+
+        runs: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        for cluster in api.list_clusters():
+            found_id = cluster_run_id(
+                cluster_name_of(cluster), cluster_name, instances_name
+            )
+            cluster_id = cluster_id_of(cluster)
+            if found_id is None or cluster_id is None:
+                continue
+            vms: Dict[str, Dict[str, Any]] = {}
+            for vm in api.list_cluster_vms(cluster_id):
+                match = _VM_NODE_RE.search(vm_name(vm))
+                if match and vm_state(vm) not in GONE_STATES:
+                    vms[f"node{int(match.group(1))}"] = vm
+            if vms:
+                runs.setdefault(found_id, {}).update(vms)
+        found_run, found = pick_run_nodes(runs, keys, run_id)
+
+        nodes: Dict[str, OnecloudNode] = {}
+        for key in keys:
+            vm = found[key]
+            vmid = vm_id(vm)
+            if vmid is None:
+                raise NodeError(f"VM {vm_name(vm) or key} has no id.")
+            vm.update(api.get_vm(vmid))
+            node_dict = ceph_cluster.get(key) or {}
+            nodes[key] = OnecloudNode(
+                vm,
+                api,
+                node_id=str(node_dict.get("id") or key),
+                roles=RolesContainer(node_dict.get("role")),
+            )
+        logger.info("Found %d OneCloud node(s) of run %s", len(nodes), found_run)
+        return found_run, nodes
 
     def _destroy_cluster(
         self,
