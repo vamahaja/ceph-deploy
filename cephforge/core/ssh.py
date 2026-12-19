@@ -307,6 +307,40 @@ class SSHConnection:
             status,
         )
 
+    def write_file(self, remote_path: str, content: str, mode: int = 0o600) -> None:
+        """Write ``content`` to ``remote_path`` via SFTP with permissions ``mode``.
+
+        Content is sent over the SFTP channel (never via a shell command line
+        or logged), so it is safe for credentials and auth files.
+
+        Raises:
+            ValidationError: If ``remote_path`` is empty.
+            SSHError: If the file cannot be written.
+        """
+        if not isinstance(remote_path, str) or not remote_path.strip():
+            raise ValidationError("Remote file path must be a non-empty string")
+        self.connect()
+        sftp = None
+        try:
+            sftp = self._client.open_sftp()
+            with sftp.open(remote_path, "w") as handle:
+                handle.write(content)
+            sftp.chmod(remote_path, mode)
+        except Exception as exc:
+            log.debug(
+                "SFTP write to %s on %s failed: %s",
+                remote_path,
+                self.host,
+                type(exc).__name__,
+            )
+            raise SSHError(f"Unable to write {remote_path} on {self.host}") from exc
+        finally:
+            if sftp is not None:
+                try:
+                    sftp.close()
+                except Exception:  # noqa: S110 - best effort cleanup
+                    pass
+
     def _collect(self, channel: Any, deadline: float) -> Tuple[bytes, bytes]:
         """Read stdout and stderr until the command exits or time runs out."""
         out = b""

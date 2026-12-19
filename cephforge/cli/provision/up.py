@@ -18,8 +18,11 @@ from cephforge.cli.exit_codes import (
     EXIT_USAGE,
 )
 from cephforge.core.config import (
+    REPO_MODES,
+    PrereqInputs,
     RunInputs,
     expand_path,
+    parse_bool_flag,
     parse_custom_config,
     prepare_run,
     provider_conf_dir,
@@ -34,7 +37,18 @@ from cephforge.core.logger import (
     generate_run_id,
     setup_logger,
 )
+from cephforge.manifest.client import fetch_manifest, parse_records
+from cephforge.manifest.config import load_config as load_manifest_config
+from cephforge.manifest.filters import filter_records
+from cephforge.manifest.models import FLAVORS, NAME_RE
 from cephforge.providers.factory import registered_providers
+from cephforge.providers.prereq import (
+    PrereqPlan,
+    get_local_repos,
+    resolve_os_key,
+    validate_podman_auth_file,
+    validate_repo_url,
+)
 from cephforge.providers.provisioner import Provisioner
 
 OCPVIRT_CONF_DIR = provider_conf_dir("ocpvirt")
@@ -145,6 +159,80 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="Write logs to the log file only.",
     )
 
+    prereq = parser.add_argument_group("prerequisites")
+    prereq.add_argument(
+        "--install-prereq",
+        default="true",
+        metavar="BOOL",
+        help="Run Ceph prerequisite installation after SSH connect "
+        "(yes|no|0|1|true|false, default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--flavor",
+        choices=FLAVORS,
+        help="Ceph build flavor for manifest lookup (community, redhat or ibm).",
+    )
+    prereq.add_argument(
+        "--release",
+        metavar="NAME",
+        help="Manifest release name (e.g. squid, tentacle, 8.1, 9.0, 10.0).",
+    )
+    prereq.add_argument(
+        "--build",
+        default="latest",
+        metavar="NAME",
+        help="Manifest build section (default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--datacenter",
+        default="default",
+        metavar="NAME",
+        help="Datacenter key in the manifest (default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--repo-url",
+        metavar="URL",
+        help="Explicit Ceph .repo file URL or baseurl directory. "
+        "Mutually exclusive with --flavor/--release.",
+    )
+    prereq.add_argument(
+        "--ceph-base-image",
+        metavar="IMAGE",
+        help="Ceph container image reference; overrides images.ceph-base from "
+        "the manifest and is used for registry auth lookup.",
+    )
+    prereq.add_argument(
+        "--repo-mode",
+        choices=REPO_MODES,
+        default="auto",
+        help="OS repository/subscription mode (default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--os-upgrade",
+        default="true",
+        metavar="BOOL",
+        help="Run dnf -y upgrade (yes|no|0|1|true|false, default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--enable-fips",
+        default="false",
+        metavar="BOOL",
+        help="Enable FIPS mode, reboot and verify "
+        "(yes|no|0|1|true|false, default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--enable-firewall",
+        default="false",
+        metavar="BOOL",
+        help="Start firewalld and verify it is active "
+        "(yes|no|0|1|true|false, default: %(default)s).",
+    )
+    prereq.add_argument(
+        "--podman-auth-file",
+        metavar="FILE",
+        help="Local podman-auth.json copied to /etc/ceph/podman-auth.json (mode 0600).",
+    )
+
 
 def _require_file(path: Any, option: str) -> Path:
     """Return the expanded path of an existing regular file."""
@@ -194,6 +282,143 @@ def _validate_ocpvirt_namespace(custom_config: Dict[str, str]) -> None:
             "OCP Virt namespace config "
             f"conf/providers/ocpvirt/{namespace}.yaml not found."
         )
+
+
+def _validate_prereq_inputs(args: argparse.Namespace) -> PrereqInputs:
+    """Validate prerequisite arguments and return :class:`PrereqInputs`."""
+    enabled = parse_bool_flag(
+        getattr(args, "install_prereq", "true"), "--install-prereq"
+    )
+    os_upgrade = parse_bool_flag(getattr(args, "os_upgrade", "true"), "--os-upgrade")
+    enable_fips = parse_bool_flag(
+        getattr(args, "enable_fips", "false"), "--enable-fips"
+    )
+    enable_firewall = parse_bool_flag(
+        getattr(args, "enable_firewall", "false"), "--enable-firewall"
+    )
+    repo_mode = getattr(args, "repo_mode", "auto") or "auto"
+    if repo_mode not in REPO_MODES:
+        raise ValidationError(
+            f"Unsupported --repo-mode. Supported modes: {', '.join(REPO_MODES)}."
+        )
+
+    flavor = getattr(args, "flavor", None)
+    release = getattr(args, "release", None)
+    build = getattr(args, "build", "latest") or "latest"
+    datacenter = getattr(args, "datacenter", "default") or "default"
+    repo_url = getattr(args, "repo_url", None)
+    ceph_base_image = getattr(args, "ceph_base_image", None)
+
+    if repo_url and (flavor or release):
+        raise ValidationError(
+            "--repo-url is mutually exclusive with --flavor and --release."
+        )
+    if bool(flavor) != bool(release):
+        raise ValidationError("--flavor and --release must be provided together.")
+    if flavor and flavor not in FLAVORS:
+        raise ValidationError(
+            f"Unsupported --flavor. Supported flavors: {', '.join(FLAVORS)}."
+        )
+    if release and not NAME_RE.match(release):
+        raise ValidationError("--release contains unsupported characters.")
+    if not NAME_RE.match(build):
+        raise ValidationError("--build contains unsupported characters.")
+    if not NAME_RE.match(datacenter):
+        raise ValidationError("--datacenter contains unsupported characters.")
+    if repo_url:
+        repo_url = validate_repo_url(repo_url, "--repo-url")
+
+    podman_auth_file = None
+    raw_auth_file = getattr(args, "podman_auth_file", None)
+    if raw_auth_file:
+        podman_auth_file = _require_file(raw_auth_file, "--podman-auth-file")
+        validate_podman_auth_file(podman_auth_file)
+
+    return PrereqInputs(
+        enabled=enabled,
+        flavor=flavor,
+        release=release,
+        build=build,
+        datacenter=datacenter,
+        repo_url=repo_url,
+        ceph_base_image=ceph_base_image,
+        repo_mode=repo_mode,
+        os_upgrade=os_upgrade,
+        enable_fips=enable_fips,
+        enable_firewall=enable_firewall,
+        podman_auth_file=podman_auth_file,
+    )
+
+
+def _resolve_prereq_plan(
+    prereq: PrereqInputs,
+    prepared: Any,
+    logger: Any,
+) -> PrereqPlan:
+    """Resolve OS key, manifest repo/image and local repos into a PrereqPlan."""
+    os_id, version_id, os_key = resolve_os_key(prepared.os_conf)
+    repo_url = prereq.repo_url
+    repo_id = None
+    ceph_base_image = prereq.ceph_base_image
+
+    if prereq.flavor and prereq.release:
+        manifest_cfg = load_manifest_config()
+        data = fetch_manifest(manifest_cfg, prereq.flavor, prereq.release)
+        if data is None:
+            raise ValidationError(
+                f"No {prereq.flavor} manifest found for release {prereq.release!r}."
+            )
+        records = parse_records(prereq.flavor, prereq.release, data)
+        matched = filter_records(
+            records,
+            build=prereq.build,
+            os_name=os_key,
+            datacenter=prereq.datacenter,
+        )
+        if not matched:
+            matched = filter_records(records, build=prereq.build, os_name=os_key)
+        if not matched:
+            raise ValidationError(
+                f"No {prereq.flavor} {prereq.release} build {prereq.build!r} "
+                f"matches OS {os_key!r}."
+            )
+        record = matched[0]
+        dc_repos = record.repositories.get(prereq.datacenter) or {}
+        repo_url = dc_repos.get(os_key)
+        if not repo_url and record.repositories:
+            first_dc = next(iter(record.repositories.values()))
+            repo_url = first_dc.get(os_key)
+        repo_id = record.repo_ids.get(os_key)
+        if not ceph_base_image:
+            ceph_base_image = record.images.get("ceph-base")
+        logger.info(
+            "Resolved manifest %s/%s (%s) for %s: repo_url=%s, repo_id=%s",
+            record.flavor,
+            record.release,
+            record.build,
+            os_key,
+            bool(repo_url),
+            bool(repo_id),
+        )
+
+    podman_auth_content = None
+    if prereq.podman_auth_file:
+        podman_auth_content = validate_podman_auth_file(prereq.podman_auth_file)
+
+    return PrereqPlan(
+        os_id=os_id,
+        version_id=version_id,
+        os_key=os_key,
+        repo_mode=prereq.repo_mode,
+        repo_url=repo_url,
+        repo_id=repo_id,
+        ceph_base_image=ceph_base_image,
+        os_upgrade=prereq.os_upgrade,
+        enable_fips=prereq.enable_fips,
+        enable_firewall=prereq.enable_firewall,
+        podman_auth_content=podman_auth_content,
+        local_repos=get_local_repos(prepared.credentials, os_key),
+    )
 
 
 def validate_inputs(args: argparse.Namespace) -> RunInputs:
@@ -254,6 +479,8 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
     if args.ssh_private_key or args.ssh_pub_key:
         ssh_pub_key = resolve_ssh_pub_key_path(args.ssh_private_key, args.ssh_pub_key)
 
+    prereq = _validate_prereq_inputs(args)
+
     return RunInputs(
         provider=provider,
         topology=topology,
@@ -267,6 +494,7 @@ def validate_inputs(args: argparse.Namespace) -> RunInputs:
         custom_config=custom_config,
         use_ipv6=resolve_use_ipv6(custom_config),
         strict_host_key_checking=bool(args.strict_host_key_checking),
+        prereq=prereq,
     )
 
 
@@ -289,7 +517,17 @@ def run(args: argparse.Namespace) -> int:
     logger.info("Run id: %s, run directory: %s", run_id, run_dir)
     try:
         prepared = prepare_run(inputs, run_dir)
-        return Provisioner(inputs, prepared, run_dir, logger, run_id).run()
+        prereq_plan = None
+        if inputs.prereq and inputs.prereq.enabled:
+            prereq_plan = _resolve_prereq_plan(inputs.prereq, prepared, logger)
+        return Provisioner(
+            inputs,
+            prepared,
+            run_dir,
+            logger,
+            run_id,
+            prereq_plan=prereq_plan,
+        ).run()
     except CephForgeError as exc:
         logger.error("Run failed: %s", exc)
         logger.debug("Details", exc_info=True)
