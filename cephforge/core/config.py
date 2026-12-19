@@ -18,10 +18,47 @@ from cephforge.core.exceptions import ValidationError
 from cephforge.core.logger import get_logger
 
 SUPPORTED_CLOUDS = ("ibmc", "onecloud", "ocpvirt")
+REPO_MODES = ("auto", "cdn", "stage", "local", "skip")
 
 _CUSTOM_CONFIG_RE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*)=(.*)$", re.DOTALL)
 _NODE_KEY_RE = re.compile(r"^node\d+$")
 _TRUE_VALUES = ("true", "1", "yes")
+_FALSE_VALUES = ("false", "0", "no")
+
+
+def parse_bool_flag(value: Any, option: str = "") -> bool:
+    """Parse ``yes|no|0|1|true|false`` (case-insensitive) into a boolean.
+
+    Raises:
+        ValidationError: When ``value`` is not one of the accepted spellings.
+    """
+    if isinstance(value, bool):
+        return value
+    normalized = str(value).strip().lower()
+    if normalized in _TRUE_VALUES:
+        return True
+    if normalized in _FALSE_VALUES:
+        return False
+    prefix = f"{option}: " if option else ""
+    raise ValidationError(f"{prefix}expected one of yes, no, 0, 1, true or false.")
+
+
+@dataclass(frozen=True)
+class PrereqInputs:
+    """Validated Ceph prerequisite installation options for ``provision up``."""
+
+    enabled: bool = True
+    flavor: Optional[str] = None
+    release: Optional[str] = None
+    build: str = "latest"
+    datacenter: str = "default"
+    repo_url: Optional[str] = None
+    ceph_base_image: Optional[str] = None
+    repo_mode: str = "auto"
+    os_upgrade: bool = True
+    enable_fips: bool = False
+    enable_firewall: bool = False
+    podman_auth_file: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +78,7 @@ class RunInputs:
     custom_config: Dict[str, str] = field(default_factory=dict)
     use_ipv6: bool = False
     strict_host_key_checking: bool = False
+    prereq: Optional[PrereqInputs] = None
 
     @property
     def cloud(self) -> str:

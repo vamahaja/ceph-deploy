@@ -27,6 +27,7 @@ from cephforge.core.models import Cluster, ClusterNode
 from cephforge.core.ssh import run_on_nodes
 from cephforge.providers.base import CloudProvider, to_cluster_nodes
 from cephforge.providers.factory import get_provider
+from cephforge.providers.prereq import PrereqPlan, run_prereq
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -45,6 +46,7 @@ class Provisioner:
         logger: logging.Logger,
         run_id: Optional[str] = None,
         sleep_fn: Callable[[float], None] = time.sleep,
+        prereq_plan: Optional[PrereqPlan] = None,
     ) -> None:
         """Create the provisioner.
 
@@ -58,6 +60,8 @@ class Provisioner:
             run_id: Run identifier used in the names of the systems
                 (generated when omitted).
             sleep_fn: Sleep function of the post-creation wait (tests).
+            prereq_plan: Optional resolved prerequisite plan to run after SSH
+                connect and before volume capture.
         """
         self.inputs = inputs
         self.prepared = prepared
@@ -65,6 +69,7 @@ class Provisioner:
         self.logger = logger
         self.run_id = run_id or generate_run_id()
         self._sleep = sleep_fn
+        self.prereq_plan = prereq_plan
         self.clusters: List[Cluster] = []
         self._created: List[str] = []
         self._creating = False  # set once a provider may have created systems
@@ -113,6 +118,14 @@ class Provisioner:
 
         nodes = [node for cluster in self.clusters for node in cluster]
         run_on_nodes(nodes, self._connect_node, "SSH connect")
+
+        if self.prereq_plan is not None:
+            run_prereq(
+                nodes,
+                self.prereq_plan,
+                self.prepared.credentials,
+                sleep_fn=self._sleep,
+            )
 
         builder = ClusterConfBuilder(self.run_id, self.inputs.provider, self.inputs.env)
         conf = builder.build(self.clusters)

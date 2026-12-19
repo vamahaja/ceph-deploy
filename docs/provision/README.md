@@ -58,6 +58,36 @@ See `uv run cephforge provision up --help` for all options.
 - Concurrent SSH work is limited by `CEPHFORGE_CONNECT_CONCURRENCY`
   (default 32).
 
+### Prerequisites
+
+By default, after SSH connects, `provision up` runs Ceph prerequisite setup
+on RHEL 9 / 10, CentOS Stream 9 and Rocky 10 nodes: waits for
+`/ceph-qa-ready`, raises SSHd `MaxSessions` to `150`, configures OS and Ceph
+repositories, upgrades OS packages, installs required RPMs (plus client-only
+packages on `client` nodes), ensures the `netem` qdisc is loaded, configures
+`chronyd` / `iptables` / coredump (and optional FIPS / `firewalld`), and writes
+container registry auth files (mode `0600`). The OS key (for example `rhel-9`
+or `rhel-10`) is derived from `--os-conf` (`id` and `version_id`).
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--install-prereq` | `true` | Run prerequisite installation (`yes\|no\|0\|1\|true\|false`). |
+| `--flavor` | none | Manifest flavor (`community`, `redhat` or `ibm`). |
+| `--release` | none | Manifest release name (for example `squid`, `8.1`, `9.0`, `10.0`). |
+| `--build` | `latest` | Manifest build section (`latest`, `nightly`, `stable`, `rc`, `released`, `zN`). |
+| `--datacenter` | `default` | Datacenter key in the manifest. |
+| `--repo-url` | none | Explicit Ceph `.repo` URL or `baseurl` directory (mutually exclusive with `--flavor`/`--release`). |
+| `--ceph-base-image` | manifest `images.ceph-base` | Container image reference used to infer registry host for auth lookup. |
+| `--repo-mode` | `auto` | OS repo/subscription mode: `auto`, `cdn`, `stage`, `local` or `skip`. |
+| `--os-upgrade` | `true` | Run `dnf -y upgrade` (`yes\|no\|0\|1\|true\|false`). |
+| `--enable-fips` | `false` | Enable FIPS mode, reboot and verify (`yes\|no\|0\|1\|true\|false`). |
+| `--enable-firewall` | `false` | Start `firewalld` and verify active (`yes\|no\|0\|1\|true\|false`). |
+| `--podman-auth-file` | none | Local `podman-auth.json` copied to `/etc/ceph/podman-auth.json` (mode `0600`). |
+
+Optional subscription-manager (`cdn_credentials`, `stage_credentials`), local
+mirror (`repo.local.<os>`), and registry (`registries.<host>`) entries are
+read from the `--credentials` file alongside provider credentials.
+
 After the systems are created the tool waits 15 seconds, then connects as
 `cephuser` and `root` (with retries and exponential backoff) and adopts the
 hostname each system reports. The data disks are read before anything is

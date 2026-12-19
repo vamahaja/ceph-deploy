@@ -18,7 +18,11 @@ from tests.unit.provision_fakes import KEY_PATH, FakeProvider, FakeSSH, reset_pr
 CLUSTER_CONF = {
     "globals": [{"ceph-cluster": {"name": "ceph", "node1": {"role": ["mon"]}}}]
 }
-VM_CONF = {"instance": {"create": {"image-name": "img"}}}
+VM_CONF = {
+    "id": "rhel",
+    "version_id": 9.9,
+    "instance": {"create": {"image-name": "img"}},
+}
 
 
 class FakeRunner:
@@ -28,9 +32,12 @@ class FakeRunner:
     error = None
     instances = []
 
-    def __init__(self, inputs, prepared, run_dir, logger, run_id=None):
+    def __init__(
+        self, inputs, prepared, run_dir, logger, run_id=None, prereq_plan=None
+    ):
         self.inputs, self.prepared, self.run_dir = inputs, prepared, run_dir
         self.logger, self.run_id = logger, run_id
+        self.prereq_plan = prereq_plan
         FakeRunner.instances.append(self)
 
     def run(self):
@@ -416,7 +423,10 @@ class TestEndToEnd:
 
     def test_output_cluster_conf_is_written(self, tmp_path, files, e2e, capsys):
         ssh, sleeps = e2e
-        assert cli.main(_argv(tmp_path, files)) == exit_codes.EXIT_OK
+        assert (
+            cli.main(_argv(tmp_path, files, "--install-prereq", "false"))
+            == exit_codes.EXIT_OK
+        )
 
         store = tmp_path / "out" / "cluster.yaml"
         text = store.read_text()
