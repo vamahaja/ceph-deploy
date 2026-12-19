@@ -20,7 +20,7 @@ from cephforge.core.config import (
     RunInputs,
     expand_path,
     parse_custom_config,
-    prepare_destroy_run,
+    prepare_topology_run,
 )
 from cephforge.core.exceptions import CephForgeError, ValidationError
 from cephforge.core.logger import (
@@ -189,7 +189,7 @@ def run(args: argparse.Namespace) -> int:
 
     logger.info("Run id: %s, run directory: %s", run_id, run_dir)
     try:
-        prepared = prepare_destroy_run(inputs, run_dir)
+        prepared = prepare_topology_run(inputs, run_dir)
         dry_run = getattr(args, "dry_run", False)
         return ClusterDestroyer(
             inputs, prepared, run_dir, logger, run_id, dry_run=dry_run

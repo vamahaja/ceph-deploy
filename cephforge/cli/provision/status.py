@@ -29,7 +29,7 @@ from cephforge.core.config import (
     RunInputs,
     expand_path,
     parse_custom_config,
-    prepare_destroy_run,
+    prepare_topology_run,
     resolve_use_ipv6,
 )
 from cephforge.core.exceptions import CephForgeError, ValidationError
@@ -202,7 +202,7 @@ def run(args: argparse.Namespace) -> int:
 
     logger.info("Run id: %s, run directory: %s", run_id, run_dir)
     try:
-        prepared = prepare_destroy_run(inputs, run_dir)
+        prepared = prepare_topology_run(inputs, run_dir)
         return ClusterStatus(inputs, prepared, run_dir, logger, run_id).run()
     except CephForgeError as exc:
         logger.error("Run failed: %s", exc)
